@@ -1,0 +1,11 @@
+# 真實訓練資料（測試用假資料來源）：絕對不進 repo，放在專案檔案 測試資料/built.pkl
+tl/built.pkl
+*.pkl
+private/
+# 產生出來的檔案
+tl/pwa/
+tl/test*.html
+tl/*.png
+__pycache__/
+node_modules/
+.gh-pages/

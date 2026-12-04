@@ -1,0 +1,244 @@
+/* ───── 人物 ───── */
+const 部位區 = p => ['二頭','三頭','前臂'].includes(p) ? 'arms' : ['股四頭','腿後','臀','小腿'].includes(p) ? 'legs' : 'trunk';
+const 區名 = { arms:'手臂', trunk:'軀幹', legs:'腿' };
+function segPct(a, b, z) {
+  const val = x => z === 'arms' ? (x.la != null && x.ra != null ? x.la + x.ra : null) : z === 'legs' ? (x.ll != null && x.rl != null ? x.ll + x.rl : null) : z === 'trunk' ? x.trunk : x.smm;
+  let va = val(a), vb = val(b);
+  if (va == null || vb == null) { va = a.smm; vb = b.smm; }
+  return va && vb ? (vb - va) / va * 100 : null;
+}
+// 深淺＝近 4 週真實硬組；厚度＝遊戲化成長點數（比現實快），InBody 進來時校正
+function figState() {
+  const st = S.settings, t = today();
+  const start = st['人物起算日'] || t, base = Number(st['人物底子'] || 0.3), keep = Number(st['人物保留比例'] || 0.5), K = 100;
+  // 成長強度：設定裡手動調，重訓、跑步分開
+  const gW = Number(st['人物成長倍率'] || 1), gR = st['跑步成長倍率'] == null || st['跑步成長倍率'] === '' ? 1 : Number(st['跑步成長倍率']);
+  const daily = {}, four = {};
+  部位.forEach(p => four[p] = 0);
+  // 跑步：每公里讓腿小幅成長（大約 10 公里 ≈ 股四頭 1 組）
+  const 跑步比例 = { '股四頭':0.1, '小腿':0.1, '臀':0.05, '腿後':0.04 };
+  S.logs.forEach(l => {
+    if (l.type === '有氧') {
+      if (!l.w) return;
+      if (l.date > addDays(t, -28)) Object.entries(跑步比例).forEach(([p, w]) => four[p] += w * l.w);
+      if (l.date < start) return;
+      const d = daily[l.date] = daily[l.date] || {};
+      Object.entries(跑步比例).forEach(([p, w]) => d[p] = (d[p] || 0) + w * l.w * gR);
+      return;
+    }
+    if (l.hard !== '是' && l.hard !== '可能') return;
+    const m = l.hard === '是' ? 1 : 0.6, pp = partsOf(l.ex);
+    if (l.date > addDays(t, -28)) Object.entries(pp).forEach(([p, w]) => { if (four[p] != null) four[p] += w * m; });
+    if (l.date < start) return;
+    const d = daily[l.date] = daily[l.date] || {};
+    Object.entries(pp).forEach(([p, w]) => d[p] = (d[p] || 0) + w * m * gW);
+  });
+  const pts = {}, anchor = {}, lastT = {}, red = {};
+  部位.forEach(p => { pts[p] = 0; anchor[p] = 0; red[p] = []; });
+  let prevB = S.body.filter(b => b.date < start).pop() || null, note = null, i = 0;
+  for (let d = start; d <= t; d = addDays(d, 1), i++) {
+    const dp = daily[d] || {};
+    部位.forEach(p => { if (dp[p]) { pts[p] += dp[p]; lastT[p] = d; } });
+    if (i % 7 === 6) 部位.forEach(p => { if (lastT[p] && daysBetween(lastT[p], d) > 28) pts[p] *= 0.97; });
+    S.body.filter(b => b.date === d && d >= start).forEach(b => {
+      const res = {};
+      ['arms','trunk','legs'].forEach(z => res[z] = prevB ? segPct(prevB, b, z) : null);
+      部位.forEach(p => {
+        const up = res[部位區(p)] != null && res[部位區(p)] > 1;
+        const cut = up ? 0 : Math.max(0, pts[p] - anchor[p]) * (1 - keep);
+        if (cut > 0) red[p].push({ left:10, per:cut / 10 });
+        anchor[p] = pts[p] - cut;
+      });
+      note = { date:b.date, res };
+      prevB = b;
+    });
+    部位.forEach(p => { red[p] = red[p].filter(r => { pts[p] = Math.max(0, pts[p] - r.per); r.left--; return r.left > 0; }); });
+  }
+  const level = {}, lv = {}, shade = {};
+  部位.forEach(p => {
+    level[p] = base + (1 - base) * (1 - Math.exp(-pts[p] / K));
+    lv[p] = 1 + Math.floor(Math.sqrt(pts[p] / 5));
+    shade[p] = r1(four[p] / 4);
+  });
+  const avg = 部位.reduce((a, p) => a + level[p], 0) / 部位.length;
+  const calibrating = 部位.some(p => red[p].length);
+  return { level, lv, shade, avg, note, calibrating, keep, start };
+}
+
+/* ───── 3D 人物（three.js＋模型資料 Model） ───── */
+const F3 = (() => {
+  let st = null, loading = null, failed = false, need = true, dataKey = '';
+  let pulse = null;
+  let mode = 'body', motion = '站立', yaw = 0, pitch = 0.05, va = null, focus = null, lastScr = '';
+  const FULL = { tx:0, ty:0.3, tz:0, d:48 };
+  let view = { ...FULL };
+  const PARTS = 部位;
+  // 動作頁特寫：每個部位面向鏡頭的角度；手腳只看靠鏡頭那一邊
+  const VIEW = { '胸':[0,0], '腹':[0,0], '前三角':[0.55,1], '側三角':[1.45,1], '後三角':[2.5,1], '二頭':[0.45,1], '三頭':[2.6,1], '前臂':[0.5,1],
+                 '背':[Math.PI,0], '臀':[Math.PI,0], '腿後':[Math.PI,0], '股四頭':[0.25,0], '小腿':[Math.PI - 0.3,0] };
+  function ensure() {
+    if (st || loading || failed) return;
+    if (!window.DecompressionStream) { failed = true; LP.finish(); return; }
+    // three.js（頁面一開就在下載）和模型（MD：手機有存就直接用）都好了才建人物
+    const paintNow = () => new Promise(r => requestAnimationFrame(() => setTimeout(r, 30)));   // 先讓「建立 3D 人物」的字畫出來，建人物時畫面會停一下
+    loading = Promise.all([window.__three, MD.load()]).then(paintNow).then(() => FIG3D.load()).then(D => {
+      const canvas = document.createElement('canvas'); canvas.className = 'f3cv';
+      const r = new THREE.WebGLRenderer({ canvas, antialias:true });
+      r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+      const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(22, 1, 1, 200);
+      const F = FIG3D.build(D, THREE); scene.add(F.group);
+      st = { r, scene, cam, F, canvas, box:F.bbox(PARTS, 0) };
+      theme(); bind(canvas); dataKey = ''; LP.step('build'); mount(); requestAnimationFrame(loop);
+    }).catch(e => { failed = true; loading = null; LP.finish(); console.error(e); mount(); });
+  }
+  function theme() {
+    if (!st) return;
+    const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+    st.F.setSkin(S.settings['人物皮膚'] || '基礎', dark);
+    st.r.setClearColor(new THREE.Color(getComputedStyle(document.body).getPropertyValue('--card').trim() || '#fff'));
+    need = true;
+  }
+  matchMedia('(prefers-color-scheme: dark)').addEventListener && matchMedia('(prefers-color-scheme: dark)').addEventListener('change', theme);
+  // 操作：一指左右拖＝旋轉、上下拖＝俯仰；兩指捏合＝放大縮小（同時可以拖著移動）；電腦用滾輪放大；點兩下回原本的大小
+  function bind(cv) {
+    let drag = null, last = 0, pin = null; const pts = new Map();
+    const perPx = () => 2 * view.d * Math.tan(st.cam.fov * Math.PI / 360) / (cv.clientHeight || 1);   // 畫面上 1 px 等於幾個單位
+    const pan = (dx, dy) => { view.tx -= dx * Math.cos(yaw); view.tz += dx * Math.sin(yaw); view.ty += dy; clampView(); };   // dx：往畫面右邊、dy：往上
+    const zoomed = () => mode === 'body' && view.d < FULL.d * 0.85;
+    // 以畫面上某一點為中心縮放（那一點不動）
+    function zoomAt(px, py, d) {
+      const r = cv.getBoundingClientRect(), k = perPx(), ox = (px - r.left - r.width / 2) * k, oy = (r.top + r.height / 2 - py) * k;
+      const nd = Math.max(8, Math.min(70, d)), f = 1 - nd / view.d; view.d = nd; pan(ox * f, oy * f); need = true;
+    }
+    cv.addEventListener('pointerdown', e => {
+      pts.set(e.pointerId, { x:e.clientX, y:e.clientY }); cv.setPointerCapture(e.pointerId); va = null;
+      if (pts.size === 2) { const [a, b] = [...pts.values()]; pin = { dist:Math.hypot(a.x - b.x, a.y - b.y) || 1, d:view.d, mx:(a.x + b.x) / 2, my:(a.y + b.y) / 2 }; drag = null; return; }
+      drag = { x:e.clientX, y:e.clientY, yaw, pitch, ty:view.ty, sy:window.scrollY, lock:null };
+      const t = Date.now(); if (t - last < 300) goView(mode === 'focus' && focus ? focus.v : FULL, mode === 'focus' && focus ? focus.yaw : 0, 0.05); last = t;
+    });
+    cv.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId)) return; pts.set(e.pointerId, { x:e.clientX, y:e.clientY });
+      if (pin && pts.size >= 2) { const [a, b] = [...pts.values()], mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2, k = perPx();
+        pan(-(mx - pin.mx) * k, (my - pin.my) * k); pin.mx = mx; pin.my = my;
+        zoomAt(mx, my, pin.d * pin.dist / (Math.hypot(a.x - b.x, a.y - b.y) || 1)); return; }
+      if (!drag) return;
+      // 一指：先看手指往哪個方向走，左右＝轉身；上下＝放大時移動人物、沒放大時捲動整頁
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (!drag.lock) { if (Math.hypot(dx, dy) < 8) return; drag.lock = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v'; }
+      if (drag.lock === 'h') { yaw = drag.yaw - dx * 0.012; need = true; return; }
+      if (zoomed()) { view.ty = drag.ty + dy * perPx(); clampView(); va = null; need = true; }
+      else window.scrollTo(0, drag.sy - dy);
+    });
+    const up = e => { pts.delete(e.pointerId); if (pts.size < 2) pin = null; if (!pts.size) drag = null;
+      else if (pts.size === 1) { const p = [...pts.values()][0]; drag = { x:p.x, y:p.y, yaw, pitch }; } };
+    cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+    cv.addEventListener('wheel', e => { e.preventDefault(); zoomAt(e.clientX, e.clientY, view.d * Math.exp(e.deltaY * 0.0015)); }, { passive:false });
+  }
+  // 放大後移動不能把人物拖出畫面：看的位置限制在身體範圍內
+  function clampView() {
+    const b = st && st.box; if (!b) return;
+    const lim = (v, a, lo, hi) => Math.max(b.mn[a] - lo, Math.min(b.mx[a] + hi, v));
+    view.tx = lim(view.tx, 0, 1, 1); view.tz = lim(view.tz, 2, 1, 1); view.ty = lim(view.ty, 1, 0, 3);   // 往上留頭的空間，往下到腳踝
+  }
+  function goView(v, y, p) { va = { a:{ ...view }, b:v, ya:yaw, yb:y, pa:pitch, pb:p, t0:performance.now() }; need = true; }
+  function place() {
+    if (va) {
+      const k = Math.min(1, (performance.now() - va.t0) / 600), e = 1 - Math.pow(1 - k, 3);
+      for (const key of ['tx','ty','tz','d']) view[key] = va.a[key] + (va.b[key] - va.a[key]) * e;
+      yaw = va.ya + (va.yb - va.ya) * e; pitch = va.pa + (va.pb - va.pa) * e;
+      if (k >= 1) va = null; else need = true;
+    }
+    const d = view.d, c = st.cam;
+    c.position.set(view.tx + Math.sin(yaw) * Math.cos(pitch) * d, view.ty + Math.sin(pitch) * d, view.tz + Math.cos(yaw) * Math.cos(pitch) * d);
+    c.lookAt(view.tx, view.ty, view.tz);
+  }
+  function loop(now) {
+    requestAnimationFrame(loop);
+    if (!st || !st.canvas.isConnected || document.hidden) return;
+    if (st.F.tick(now)) need = true;
+    if (pulse) {                                   // 存完一組：練到的肌肉鼓一下
+      const k = (now - pulse.t0) / 900;
+      const g = pulse.g0.slice(); if (k < 1) g[pulse.i] += 0.22 * Math.sin(Math.PI * k) * (1 - 0.3 * k); 
+      st.F.U.grow.value = g; if (k >= 1) pulse = null; need = true;
+    }
+    if (need) { need = false; place(); st.r.render(st.scene, st.cam); }
+  }
+  // 把資料（成長等級、近 4 週硬組）套到人物
+  function applyData(force) {
+    if (!st) return;
+    const key = S.logs.length + '|' + S.body.length + '|' + (S.settings['人物起算日'] || '') + '|' + (S.settings['人物底子'] || '') + '|' + (S.settings['人物保留比例'] || '') + '|' + today();
+    if (key === dataKey && !force) return; dataKey = key;
+    const FS = figState();
+    st.F.setLevels(PARTS.map(p => FS.level[p]));
+    st._shade = PARTS.map(p => Math.min(1, FS.shade[p] / 12));
+    if (mode === 'body') st.F.U.shade.value = st._shade;
+    need = true;
+  }
+  // render() 之後呼叫：找畫面上的位置，把畫布放進去
+  function mount() {
+    const prev = lastScr; lastScr = S.screen;
+    const slot = document.querySelector('.f3slot');
+    if (!slot) return;
+    if (failed) { slot.innerHTML = '<div class="sub" style="padding:40px 10px;text-align:center">人物需要網路才能載入，連上網路後重新整理就會出現</div>'; return; }
+    if (!st) { slot.innerHTML = LP.html(); LP.paint(); ensure(); return; }
+    slot.innerHTML = ''; slot.appendChild(st.canvas);
+    const w = slot.clientWidth, h = slot.clientHeight; st.r.setSize(w, h, false); st.cam.aspect = w / h; st.cam.updateProjectionMatrix();
+    applyData();
+    const m = slot.dataset.mode;
+    if (m === 'focus') setFocus(slot.dataset.ex);
+    else if (mode !== 'body') { mode = 'body'; focus = null; st.F.U.shade.value = st._shade; if (motion !== '站立') st.F.setPose(motion); goView(FULL, 0, 0.05); }
+    else if (prev !== S.screen) { view = { ...FULL }; yaw = 0; pitch = 0.05; va = null; }   // 從別頁回主畫面：回到原本大小
+    need = true;
+  }
+  function setFocus(name) {
+    const e = exOf(name), sec = (e.secondary || '').split(',').map(s => s.trim()).filter(Boolean);
+    const key = name + '|' + e.primary + '|' + sec.join(',');
+    if (mode === 'focus' && focus && focus.key === key) return;
+    mode = 'focus'; st.F.snap('站立');
+    st.F.U.shade.value = PARTS.map(p => p === e.primary ? 1 : sec.includes(p) ? 0.38 : 0);
+    const vv = VIEW[e.primary] || [0, 0], bb = st.F.bbox([e.primary], vv[1] ? 1 : 0);
+    if (!bb) { focus = { key, v:FULL, yaw:0 }; goView(FULL, 0, 0.05); return; }
+    const c = [0, 1, 2].map(a => (bb.mn[a] + bb.mx[a]) / 2), size = Math.max((bb.mx[1] - bb.mn[1]) * 1.7, (bb.mx[0] - bb.mn[0]) * 1.5, 4.2);
+    const v = { tx:c[0], ty:c[1], tz:c[2], d:size / (2 * Math.tan(st.cam.fov * Math.PI / 360)) };
+    focus = { key, v, yaw:vv[0] }; goView(v, vv[0], 0.05);
+  }
+  // 正回饋：人物上方飄出 +1 硬組、升級提示
+  function cheer(msgs, primary) {
+    const slot = document.querySelector('.f3slot'); if (!slot) return;
+    slot.style.position = 'relative';
+    msgs.forEach((m, j) => setTimeout(() => {
+      const el = document.createElement('div'); el.className = 'cheer' + (/Lv|破紀錄/.test(m) ? ' lv' : ''); el.textContent = m;
+      slot.appendChild(el); setTimeout(() => el.remove(), 1400);
+    }, j * 450));
+    const i = PARTS.indexOf(primary);
+    if (st && i >= 0) { pulse = { i, t0:performance.now(), g0:(pulse ? pulse.g0 : st.F.U.grow.value).slice() }; need = true; }
+    try { navigator.vibrate && navigator.vibrate(30); } catch (e) {}
+  }
+  function setMotion(m) { motion = m; if (st && mode === 'body') st.F.setPose(m); }
+  return { mount, setMotion, applyData, cheer, theme, preload: ensure, get motion() { return motion; }, get failed() { return failed; } };
+})();
+
+function figCard() {
+  const F = figState();
+  const top = 部位.slice().sort((a, b) => F.lv[b] - F.lv[a]);
+  let note = '';
+  if (F.note && daysBetween(F.note.date, today()) <= 14) {
+    const zs = ['arms','trunk','legs'], up = z => F.note.res[z] != null && F.note.res[z] > 1;
+    const ups = zs.filter(up).map(z => 區名[z]), downs = zs.filter(z => !up(z)).map(z => 區名[z]);
+    const md = F.note.date.slice(5).replace('-', '/');
+    const msg = [ups.length ? `${ups.join('、')}真的有長，全部保留` : '', downs.length ? `${downs.join('、')}上次量測後多長的部分保留 ${Math.round(F.keep * 100)}%` : ''].filter(Boolean).join('；');
+    note = (F.calibrating ? `依 ${md} InBody 校正中：` : `${md} InBody 校正完成：`) + msg;
+  }
+  return `<div class="card fig-card"><div class="f3slot" data-mode="body"></div>
+  <div class="row" style="justify-content:center;gap:6px;margin-top:4px">${['站立','走路','跑步'].map(m => `<button class="chip ${F3.motion === m ? 'on' : ''}" data-a="motion" data-v="${m}">${m}</button>`).join('')}</div>
+  ${note ? `<div class="hint" style="margin-top:6px">${esc(note)}</div>` : ''}
+  <details style="margin-top:6px"><summary class="sub">各部位等級與近 4 週硬組</summary><div class="lvgrid">${top.map(p => `<div><span>${p}</span><b>Lv ${F.lv[p]}</b><span class="sub">${F.shade[p]} 組／週</span></div>`).join('')}</div>
+  <div class="sub" style="margin-top:6px">深淺＝近 4 週每週硬組（12 組最深）；肌肉大小＝從 ${F.start.replace(/-/g, '/')} 起累積的訓練，會比現實長得快，InBody 進來時校正。左右拖動可以旋轉，兩指捏合（電腦用滾輪）可以放大，點兩下回原本的大小。</div></details></div>`;
+}
+function miniFig(name) {
+  const e = exOf(name);
+  if (!e.primary) return '';
+  const sec = (e.secondary || '').split(',').map(s => s.trim()).filter(Boolean);
+  return `<div class="f3slot focus" data-mode="focus" data-ex="${esc(name)}"></div>
+  <div class="sub" style="margin-top:4px"><span class="dot" style="opacity:.72"></span>主要：${esc(e.primary)}${sec.length ? `　<span class="dot" style="opacity:.26"></span>次要：${esc(sec.join('、'))}` : ''}</div>`;
+}
