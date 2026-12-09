@@ -103,7 +103,7 @@ const F3 = (() => {
   function bind(cv) {
     let drag = null, last = 0, pin = null; const pts = new Map();
     const perPx = () => 2 * view.d * Math.tan(st.cam.fov * Math.PI / 360) / (cv.clientHeight || 1);   // 畫面上 1 px 等於幾個單位
-    const pan = (dx, dy) => { view.tx -= dx * Math.cos(yaw); view.tz += dx * Math.sin(yaw); view.ty += dy; clampView(); };   // dx：往畫面右邊、dy：往上
+    const pan = (dx, dy) => { view.tx += dx * Math.cos(yaw); view.tz -= dx * Math.sin(yaw); view.ty += dy; clampView(); };   // dx：往畫面右邊、dy：往上
     const zoomed = () => mode === 'body' && view.d < FULL.d * 0.85;
     // 以畫面上某一點為中心縮放（那一點不動）
     function zoomAt(px, py, d) {

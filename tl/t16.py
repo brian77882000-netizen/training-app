@@ -21,8 +21,8 @@ async def go(scheme):
         await pg.click('[data-a=eqOpen]');ok(await pg.locator('[data-a=side]').count()==2,'展開後可改器材、單雙手');await pg.click('[data-a=eqClose]')
         # 打次數 → 跳還能做
         await pg.click('[data-a=kp][data-v=r]');[await pg.click(f'[data-a=key][data-v="{k}"]') for k in '10'];await pg.click('[data-a=kpOk]')
-        ok(await pg.locator('[data-a=rirGo]').count()>=4,'打完次數跳出還能做選單');await sh('2rir')
-        await pg.click('[data-a=rirGo][data-v="2"]');await pg.wait_for_timeout(500)
+        ok(await pg.locator('[data-a=rirPick]').count()>=4,'打完次數跳出還能做選單');await sh('2rir')
+        await pg.click('[data-a=rirPick][data-v="2"]');await pg.click('[data-a=rirSend]');await pg.wait_for_timeout(500)
         ok(await pg.locator('.tov .f3slot').count()==1,'送出後置中部位圖')
         await pg.wait_for_timeout(150);ch=await ev("[...document.querySelectorAll('.cheer')].map(e=>e.textContent+'|'+getComputedStyle(e).fontSize)");print('  cheer',ch)
         await sh('3fb')
@@ -45,11 +45,11 @@ async def go(scheme):
         await pg.click('[data-a=restGo]');await pg.wait_for_timeout(200);ok(await ev("S.timer")==None,'開始下一組才關')
         # 主按鈕確定也會問還能做；暖身不問
         await pg.click('[data-a=kp][data-v=w]');[await pg.click(f'[data-a=key][data-v="{k}"]') for k in '8'];await pg.click('[data-a=kpOk]')
-        await pg.click('[data-a=save]');ok(await pg.locator('[data-a=rirGo]').count()>=4,'按確定也跳還能做')
-        await pg.click('[data-a=qual][data-v=更深更慢]');await pg.click('[data-a=rirGo][data-v=""]');await pg.wait_for_timeout(300)
+        await pg.click('[data-a=save]');ok(await pg.locator('[data-a=rirPick]').count()>=4,'按確定也跳還能做')
+        await pg.click('[data-a=qual][data-v=更深更慢]');await pg.click('[data-a=rirPick][data-v="x"]');await pg.click('[data-a=rirSend]');await pg.wait_for_timeout(300)
         print('  last',await ev("JSON.stringify(window.__SAVED.slice(-1).map(s=>[s.ex,s.w,s.r,s.rir,s.q,s.est]))"))
         await pg.click('[data-a=restGo]');await pg.click('[data-a=warm]');await pg.click('[data-a=save]');await pg.wait_for_timeout(200)
-        ok(await pg.locator('[data-a=rirGo]').count()==0,'暖身直接送出')
+        ok(await pg.locator('[data-a=rirPick]').count()==0,'暖身直接送出')
         await pg.click('[data-a=tMin]')
         # 拖曳方向（focus 模式反過來）
         y0=await ev("1");
@@ -70,7 +70,7 @@ async def go(scheme):
         i_ss=await ev("S.plan.items.findIndex(x=>x.ex==='啞鈴側平舉')");await ev(f"planOpen({i_ss})");await pg.wait_for_timeout(500)
         ok(await ev("!S.ss") and await pg.locator('[data-a=ssPlan]').count()==1,'範本超級組不自動，有按鈕')
         await pg.click('[data-a=ssPlan]');await pg.wait_for_timeout(200);ok(await ev("!!S.ss"),'按了變超級組')
-        await pg.click('[data-a=kp][data-v=r]');[await pg.click(f'[data-a=key][data-v="{k}"]') for k in '12'];await pg.click('[data-a=kpOk]');await pg.click('[data-a=rirGo][data-v="1"]');await pg.wait_for_timeout(200)
+        await pg.click('[data-a=kp][data-v=r]');[await pg.click(f'[data-a=key][data-v="{k}"]') for k in '12'];await pg.click('[data-a=kpOk]');await pg.click('[data-a=rirPick][data-v="1"]');await pg.click('[data-a=rirSend]');await pg.wait_for_timeout(200)
         ok(await ev("S.ss.turn===1 && !S.timer"),'A 存完換 B 不計時')
         await pg.click('[data-a=ssEnd]');await pg.wait_for_timeout(200);ok(await ev("!!S.timer"),'結束超級組計時接上（不斷）')
         await pg.click('.restbar');await pg.click('[data-a=restGo]')

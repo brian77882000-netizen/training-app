@@ -34,7 +34,7 @@ async def go(scheme):
         # 記一組（自由訓練）
         await pg.click('[data-a=train]'); await pg.click('[data-a=freeTrain]'); await pg.click('#pickList >> text=平板啞鈴臥推'); await pg.wait_for_timeout(600)
         await pg.click('[data-a=save]'); await pg.wait_for_timeout(200)
-        if await pg.locator('[data-a=rirGo]').count(): await pg.click('[data-a=rirGo][data-v=""]')   # v6.14：確定 → 還能做選單
+        if await pg.locator('[data-a=rirPick]').count(): await pg.click('[data-a=rirPick][data-v="x"]');await pg.click('[data-a=rirSend]')   # v6.14：確定 → 還能做選單
         await pg.wait_for_timeout(1200); print('dbg', await pg.evaluate("(()=>{const a=(localStorage.getItem('tl_cache')||'').length; saveCache(true); const c=JSON.parse(localStorage.getItem('tl_cache')); return [a, c.logs.length, S.loaded, S.logs.filter(l=>l.date===today()).map(l=>l.pending)]})()"))
         print('posts:', posts, 'queue:', await pg.evaluate('S.q.length'))
         # 離線再開：畫面要從手機出來
