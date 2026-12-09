@@ -125,7 +125,8 @@ const F3 = (() => {
       // 一指：先看手指往哪個方向走，左右＝轉身；上下＝放大時移動人物、沒放大時捲動整頁
       const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
       if (!drag.lock) { if (Math.hypot(dx, dy) < 8) return; drag.lock = Math.abs(dx) > Math.abs(dy) ? 'h' : 'v'; }
-      if (drag.lock === 'h') { yaw = drag.yaw - dx * 0.012; need = true; return; }
+      // 記組頁的小人物（focus）方向跟主畫面相反：手指往右，鏡頭往右繞（使用者回報原本反了）
+      if (drag.lock === 'h') { yaw = drag.yaw + (mode === 'focus' ? 1 : -1) * dx * 0.012; need = true; return; }
       if (zoomed()) { view.ty = drag.ty + dy * perPx(); clampView(); va = null; need = true; }
       else window.scrollTo(0, drag.sy - dy);
     });
@@ -157,8 +158,8 @@ const F3 = (() => {
     if (!st || !st.canvas.isConnected || document.hidden) return;
     if (st.F.tick(now)) need = true;
     if (pulse) {                                   // 存完一組：練到的肌肉鼓一下
-      const k = (now - pulse.t0) / 900;
-      const g = pulse.g0.slice(); if (k < 1) g[pulse.i] += 0.22 * Math.sin(Math.PI * k) * (1 - 0.3 * k); 
+      const k = (now - pulse.t0) / 1100;   // 鼓兩下：先大後小（像心跳／充血）
+      const g = pulse.g0.slice(); if (k < 1) g[pulse.i] += k < 0.45 ? 0.34 * Math.sin(Math.PI * k / 0.45) : 0.2 * Math.sin(Math.PI * (k - 0.45) / 0.55);
       st.F.U.grow.value = g; if (k >= 1) pulse = null; need = true;
     }
     if (need) { need = false; place(); st.r.render(st.scene, st.cam); }
@@ -203,13 +204,14 @@ const F3 = (() => {
     focus = { key, v, yaw:vv[0] }; goView(v, vv[0], 0.05);
   }
   // 正回饋：人物上方飄出 +1 硬組、升級提示
-  function cheer(msgs, primary) {
+  function cheer(msgs, primary, hard) {
     const slot = document.querySelector('.f3slot'); if (!slot) return;
     slot.style.position = 'relative';
     msgs.forEach((m, j) => setTimeout(() => {
-      const el = document.createElement('div'); el.className = 'cheer' + (/Lv|破紀錄/.test(m) ? ' lv' : ''); el.textContent = m;
-      slot.appendChild(el); setTimeout(() => el.remove(), 1400);
-    }, j * 450));
+      const el = document.createElement('div'); el.className = 'cheer' + (/Lv|破紀錄/.test(m) ? ' lv' : j === 0 && hard ? ' hard' : ''); el.textContent = m;
+      if (j) el.style.left = (50 + (j % 2 ? 14 : -14)) + '%';
+      slot.appendChild(el); setTimeout(() => el.remove(), 1300);
+    }, 250 + j * 420));
     const i = PARTS.indexOf(primary);
     if (st && i >= 0) { pulse = { i, t0:performance.now(), g0:(pulse ? pulse.g0 : st.F.U.grow.value).slice() }; need = true; }
     try { navigator.vibrate && navigator.vibrate(30); } catch (e) {}

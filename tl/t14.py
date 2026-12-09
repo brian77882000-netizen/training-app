@@ -2,6 +2,12 @@
 import os,asyncio,sys,json
 TEST='file://'+os.path.join(os.path.dirname(os.path.abspath(__file__)),'test.html')
 from playwright.async_api import async_playwright
+# v6.14：按確定會跳「還能做」選單、存完會跳置中計時器 → 測試用這個代替直接點確定
+async def SAVE(pg):
+    await pg.click('[data-a=save]'); await pg.wait_for_timeout(120)
+    if await pg.locator('[data-a=rirGo]').count():
+        v=await pg.evaluate("S.cur.rir==null?'':String(S.cur.rir)"); await pg.click(f'[data-a=rirGo][data-v="{v}"]'); await pg.wait_for_timeout(120)
+    if await pg.locator('.tov').count(): await pg.click('[data-a=tMin]')
 async def go(scheme):
     async with async_playwright() as p:
         b=await p.chromium.launch(**({'executable_path':'/usr/bin/google-chrome'} if os.path.exists('/usr/bin/google-chrome') else {}),args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--allow-file-access-from-files'])
@@ -19,8 +25,8 @@ async def go(scheme):
         await pg.click('[data-a=planNext]');await pg.wait_for_timeout(500)
         await pg.click('[data-a=kp][data-v=w]');[await pg.click(f'[data-a=key][data-v="{k}"]') for k in '20'];await pg.click('[data-a=kpOk]')
         for i in range(4):
-            await pg.click('[data-a=save]');await pg.wait_for_timeout(150)
-            if await pg.locator('.hint.warn').count() and i==0: await pg.click('[data-a=save]')
+            await SAVE(pg);await pg.wait_for_timeout(150)
+            if await pg.locator('.hint.warn').count() and i==0: await SAVE(pg)
         await pg.wait_for_timeout(300);await sh('3set')
         print('banner:',await ev("document.querySelector('.planbar').innerText.replace(/\\n/g,' | ')"))
         # 超級組 ①：側平舉＋面拉
@@ -28,11 +34,11 @@ async def go(scheme):
         print('next ex:',await ev("S.cur.ex"))
         await pg.click('[data-a=go][data-v=day]');await pg.wait_for_timeout(300)
         i_ss=await ev("S.plan.items.findIndex(x=>x.ex==='啞鈴側平舉')")
-        await pg.click(f'.it[data-a=planOpen][data-v="{i_ss}"] b.sp');await pg.wait_for_timeout(400)
+        await pg.click(f'.it[data-a=planOpen][data-v="{i_ss}"] b.sp');await pg.wait_for_timeout(400);await pg.click('[data-a=ssPlan]')
         print('ss tabs:',await ev("S.ss && S.ss.cur.map(x=>x.ex).join('+')"))
         await pg.click('[data-a=kp][data-v=w]');[await pg.click(f'[data-a=key][data-v="{k}"]') for k in '8'];await pg.click('[data-a=kpOk]')
-        await pg.click('[data-a=save]');await pg.wait_for_timeout(200)
-        if await ev("S.cur.ex")=='啞鈴側平舉': await pg.click('[data-a=save]');await pg.wait_for_timeout(200)
+        await SAVE(pg);await pg.wait_for_timeout(200)
+        if await ev("S.cur.ex")=='啞鈴側平舉': await SAVE(pg);await pg.wait_for_timeout(200)
         print('after A save now on:',await ev("S.cur.ex"));await sh('4ss')
         await pg.click('[data-a=go][data-v=day]');await pg.wait_for_timeout(300)
         # 組數 +1、換動作（同部位排前面）、略過、拖曳
