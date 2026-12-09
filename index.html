@@ -163,7 +163,7 @@ html[data-ui="玻璃"]{--bg:#eef0fb;--card:rgba(255,255,255,.72);--tx:#1c1d2b;--
 html[data-ui="玻璃"] body{background:radial-gradient(120% 60% at 0% 0%,rgba(130,110,255,.22),transparent 60%),radial-gradient(100% 50% at 100% 30%,rgba(60,190,255,.18),transparent 60%),var(--bg);background-attachment:fixed}
 html[data-ui="玻璃"] .card,html[data-ui="玻璃"] nav,html[data-ui="玻璃"] .tbox,html[data-ui="玻璃"] .restbar{-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4)}
 html[data-ui="玻璃"] .card{border-radius:22px}html[data-ui="玻璃"] .btn,html[data-ui="玻璃"] .kpk,html[data-ui="玻璃"] .box{border-radius:16px}html[data-ui="玻璃"] .chip{border-radius:12px}
-html[data-ui="玻璃"] .btn.pri{background:linear-gradient(135deg,#6A5BFF,#3FA9FF)}html[data-ui="玻璃"] nav button.on{color:var(--acc)}
+html[data-ui="玻璃"] .swrow .it{background:var(--bg)}html[data-ui="玻璃"] .btn.pri{background:linear-gradient(135deg,#6A5BFF,#3FA9FF)}html[data-ui="玻璃"] nav button.on{color:var(--acc)}
 .uipick{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:6px}.uipick button{border:2px solid var(--bd);border-radius:12px;padding:8px;background:var(--card);text-align:left}.uipick button.on{border-color:var(--acc)}
 .uipick .sw{display:flex;gap:4px;margin-bottom:6px}.uipick .sw i{flex:1;height:22px;border-radius:5px}
 </style>
@@ -252,7 +252,7 @@ const MD = (() => {
 
 /* ───── 基本資料 ───── */
 const 部位 = ['胸','背','前三角','側三角','後三角','二頭','三頭','前臂','腹','股四頭','腿後','臀','小腿'];
-const 版本 = '6.15（12/09 計時不斷、還能做選完再送、介面風格、升級動畫）';
+const 版本 = '6.16（12/09 改組時可直接刪除）';
 const 分類 = ['胸','背','肩','手臂','腿','核心','有氧'];
 const 分類色 = {'胸':'#D85A30','背':'#7F77DD','肩':'#BA7517','手臂':'#D4537E','腿':'#1D9E75','核心':'#888780','有氧':'#378ADD'};
 const 器材表 = {'插片機械':['整台','單邊'],'槓片機械':['單邊','兩邊合計'],'槓鈴':['含槓','不含槓'],'史密斯':['不含槓','含槓'],'啞鈴':['每顆','兩顆合計'],'繩索':['整台','單邊'],'自體重':['自體重','加重','輔助']};
@@ -2048,7 +2048,7 @@ function vSet() {
     h += `<div class="list" style="margin-top:6px">` + sets.map(l => {
       const lab = l.type === '暖身' ? '暖身' : String(++n);
       return `<div class="swrow"><button class="delbtn" data-a="askDel" data-v="${l.id}">刪除</button><div class="it" data-sw="1" data-a="editSet" data-v="${l.id}" style="font-size:calc(17px * var(--fs));padding:14px 4px;${l.type === '暖身' ? 'color:var(--tx3);' : ''}${S.edit === l.id ? 'background:var(--accbg);' : ''}"><span style="width:44px">${lab}</span><span class="sp" style="text-align:right">${setLine(l)}${l.pr ? ' <span class="tag ok">破紀錄</span>' : ''}${l.est != null && l.rir == null ? `<span class="mini">估 ${l.est}</span>` : ''}</span></div></div>`;
-    }).join('') + `</div><div class="sub" style="font-size:calc(12px * var(--fs));margin-top:2px">往左滑可以刪除</div>`;
+    }).join('') + `</div><div class="sub" style="font-size:calc(12px * var(--fs));margin-top:2px">往左滑，或點一下再按「刪除這組」</div>`;
   }
   S.hints.forEach(x => h += `<div class="hint ${x[0]}">${esc(x[1])}</div>`);
   if (S.calAsk) h += `<div class="hint warn">校準：實際又多做了幾下？<div class="chips" style="margin-top:6px">${[0,1,2,3,4,5,6].map(n => `<button class="chip bigc" data-a="calAns" data-v="${n}">${n === 6 ? '6+' : n}</button>`).join('')}</div></div>`;
@@ -2064,7 +2064,7 @@ function vSet() {
     ${calOn() ? `<button class="chip bigc ${c.cal ? 'on' : ''}" style="width:84px" data-a="calT">校準</button>` : ''}
     <button class="btn pri sp" style="height:56px;font-size:calc(17px * var(--fs))" data-a="save">${S.edit ? '確定修改' : S.ss ? `確定（${'AB'[S.ss.turn]}）` : '確定'}</button>
   </div>
-  ${S.edit ? `<div class="row" style="margin-top:8px;gap:8px"><button class="chip bigc sp" data-a="cancelEdit">取消修改</button></div>` : ''}
+  ${S.edit ? `<div class="row" style="margin-top:8px;gap:8px"><button class="chip bigc sp" data-a="cancelEdit">取消修改</button><button class="chip bigc sp" data-a="del" style="color:#D33F3F${S.delArm ? ';background:#D33F3F;color:#fff' : ''}">${S.delArm ? '再按一次確定刪除' : '刪除這組'}</button></div>` : ''}
   </div>
   ${S.edit ? '' : S.ss ? `<button class="btn" data-a="ssEnd" style="margin-top:8px">結束超級組</button>` : (() => { const p = planSSPartner(c.ex); return (p ? `<button class="btn" data-a="ssPlan" style="margin-top:8px">＋ 和「${esc(p.ex)}」輪流做（範本超級組 ${p.ss}）</button>` : '') + `<button class="btn" data-a="ssAdd" style="margin-top:8px">＋ 加超級組（和另一個動作輪流做）</button>`; })()}
   <div id="pend" class="pend"></div>${S.kp ? vKeypad() : ''}${S.rirAsk ? rirSheet() : ''}${S.confirmDel ? delModal() : ''}`;
@@ -2080,12 +2080,12 @@ function vCardio() {
   <div class="card" style="margin-top:8px"><button data-a="change" style="background:none;border:none;text-align:left;padding:0;width:100%"><span style="font-size:calc(19px * var(--fs));font-weight:600">${esc(c.ex)}</span><span class="sub" style="display:block">點這裡換動作</span></button>
   ${prev ? `<div class="sub" style="margin-top:6px">上次 ${prev.date.slice(5).replace('-', '/')}：${cardioLine(prev)}</div>` : ''}
   ${miniFig(c.ex)}`;
-  if (runs.length) h += `<div class="list" style="margin-top:6px">` + runs.map((l, i) => `<div class="swrow"><button class="delbtn" data-a="askDel" data-v="${l.id}">刪除</button><div class="it" data-sw="1" data-a="editSet" data-v="${l.id}" style="font-size:calc(16px * var(--fs));padding:14px 4px;${S.edit === l.id ? 'background:var(--accbg);' : ''}"><span style="width:36px">${i + 1}</span><span class="sp" style="text-align:right">${cardioLine(l)}</span></div></div>`).join('') + `</div><div class="sub" style="font-size:calc(12px * var(--fs));margin-top:2px">往左滑可以刪除</div>`;
+  if (runs.length) h += `<div class="list" style="margin-top:6px">` + runs.map((l, i) => `<div class="swrow"><button class="delbtn" data-a="askDel" data-v="${l.id}">刪除</button><div class="it" data-sw="1" data-a="editSet" data-v="${l.id}" style="font-size:calc(16px * var(--fs));padding:14px 4px;${S.edit === l.id ? 'background:var(--accbg);' : ''}"><span style="width:36px">${i + 1}</span><span class="sp" style="text-align:right">${cardioLine(l)}</span></div></div>`).join('') + `</div><div class="sub" style="font-size:calc(12px * var(--fs));margin-top:2px">往左滑，或點一下再按「刪除這組」</div>`;
   S.hints.forEach(x => h += `<div class="hint ${x[0]}">${esc(x[1])}</div>`);
   h += `<div class="grid2" style="margin-top:12px">${box('km', c.km == null ? '0' : fmtW(c.km), '公里')}<div class="grid2" style="gap:6px">${box('min', c.min == null ? '0' : c.min, '分')}${box('sec', pad(c.sec || 0), '秒')}</div></div>
   <div class="row" style="margin-top:10px"><span class="sub sp">配速 <b style="font-size:calc(20px * var(--fs));color:var(--tx)">${pace ? pace + ' /km' : '—'}</b></span><button class="chip bigc" style="min-width:120px" data-a="kp" data-v="hr">${c.hr ? `心率 ${c.hr}` : '平均心率（可不填）'}</button></div>
   <div class="row" style="margin-top:10px;gap:8px"><button class="btn pri sp" style="height:56px;font-size:calc(17px * var(--fs))" data-a="save">${S.edit ? '確定修改' : '確定'}</button></div>
-  ${S.edit ? `<div class="row" style="margin-top:8px"><button class="chip bigc sp" data-a="cancelEdit">取消修改</button></div>` : ''}
+  ${S.edit ? `<div class="row" style="margin-top:8px;gap:8px"><button class="chip bigc sp" data-a="cancelEdit">取消修改</button><button class="chip bigc sp" data-a="del" style="color:#D33F3F${S.delArm ? ';background:#D33F3F;color:#fff' : ''}">${S.delArm ? '再按一次確定刪除' : '刪除這組'}</button></div>` : ''}
   <div class="sub" style="margin-top:8px">跑完再按確定；打開這頁到存檔之前不會自動結算</div></div>
   <div id="pend" class="pend"></div>${S.kp ? vKeypad() : ''}${S.confirmDel ? delModal() : ''}`;
   return h;
@@ -2749,7 +2749,7 @@ document.addEventListener('click', ev => {
     case 'calT': c.cal = !c.cal; render(); break;
     case 'save': if (askRir()) { S.rirAsk = true; render(); } else save(); break;
     case 'editSet': { const l = S.logs.find(x => x.id === v); if (!l) break; S.edit = l.id;
-      if (l.type === '有氧') { Object.assign(c, { km:l.w, min:Math.floor(l.r / 60), sec:l.r % 60, hr:hrOf(l) }); S.hints = []; render(); break; } S.delArm = null; Object.assign(c, { eq:l.eq, alg:l.alg, w:l.w, r:l.r, rir:l.rir != null ? l.rir : null, warm:l.type === '暖身', q:l.q || '', side:l.side || '' }); S.hints = []; render(); break; }
+      S.delArm = null; if (l.type === '有氧') { Object.assign(c, { km:l.w, min:Math.floor(l.r / 60), sec:l.r % 60, hr:hrOf(l) }); S.hints = []; render(); break; } S.delArm = null; Object.assign(c, { eq:l.eq, alg:l.alg, w:l.w, r:l.r, rir:l.rir != null ? l.rir : null, warm:l.type === '暖身', q:l.q || '', side:l.side || '' }); S.hints = []; render(); break; }
     case 'cancelEdit': S.edit = null; S.delArm = null; render(); break;
     case 'del': {
       if (!S.delArm) { S.delArm = true; render(); break; }
