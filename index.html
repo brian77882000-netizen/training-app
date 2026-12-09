@@ -94,6 +94,7 @@ input.txt,select.txt{width:100%;font:inherit;padding:9px 10px;border:1px solid v
 .tbox.done .tbig{color:#E07B24}
 .tpb{height:6px;border-radius:3px;background:var(--chip);overflow:hidden;margin:8px 0 10px}.tpb i{display:block;height:100%;width:0;background:var(--pri)}.tbox.done .tpb i{background:#E07B24}
 .tbox .hint{text-align:left}
+.rirgrid .kpk.on{background:var(--pri);color:var(--onpri)}.kpk.unsure.on{background:var(--accbg);color:var(--acc);border-color:var(--acc)}
 .rirgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:8px;margin-top:8px}.rirgrid .kpk{font-size:calc(22px * var(--fs))}
 .btn.fin{background:var(--ok);color:var(--card);border-color:transparent;font-weight:700;height:56px;font-size:calc(17px * var(--fs))}
 .btn.fin.stick{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom));box-shadow:0 4px 16px rgba(0,0,0,.25);margin-top:12px;z-index:5}
@@ -123,7 +124,50 @@ details summary{cursor:pointer;list-style:none;text-align:center}details summary
 .prog{font-variant-numeric:tabular-nums}.ssb{display:inline-block;margin-right:4px;color:var(--acc)}.chip.sm2{padding:3px 10px;min-width:34px}.rec{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;padding:6px 8px;border-radius:8px;background:var(--warnbg)}.rec .sub{color:var(--warn)}
 .planbar{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--accbg);font-size:calc(13px * var(--fs))}
 .frm{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.frm label{font-size:calc(12px * var(--fs));color:var(--tx2)}.frm input{width:100%;font:inherit;padding:7px 8px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx)}
+
+.lvov{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 45%,rgba(120,80,0,.55),rgba(0,0,0,.86) 60%);animation:lvfade .25s ease-out;overflow:hidden}
+.lvov.out{animation:lvout .35s ease-in forwards}
+@keyframes lvfade{from{opacity:0}}@keyframes lvout{to{opacity:0;transform:scale(1.06)}}
+.lvrays{position:absolute;left:50%;top:45%;width:900px;height:900px;margin:-450px 0 0 -450px;background:repeating-conic-gradient(from 0deg,rgba(255,215,90,.28) 0 7deg,transparent 7deg 20deg);-webkit-mask:radial-gradient(circle,#000 18%,transparent 62%);mask:radial-gradient(circle,#000 18%,transparent 62%);animation:lvspin 6s linear infinite,lvfade .6s ease-out}
+@keyframes lvspin{to{transform:rotate(360deg)}}
+.lvbits i{position:absolute;left:50%;top:45%;width:9px;height:14px;opacity:0;animation:lvbit 1.5s cubic-bezier(.15,.7,.3,1) forwards}
+@keyframes lvbit{0%{opacity:1;transform:translate(-50%,-50%) scale(.3)}70%{opacity:1}100%{opacity:0;transform:translate(calc(-50% + var(--dx)),calc(-50% + var(--dy) + 140px)) rotate(var(--r)) scale(1)}}
+.lvcard{position:relative;text-align:center;color:#fff;animation:lvpop .6s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes lvpop{0%{opacity:0;transform:scale(.3) rotate(-8deg)}100%{opacity:1;transform:none}}
+.lvstar{font-size:56px;line-height:1;color:#FFD54A;text-shadow:0 0 24px rgba(255,200,60,.9);animation:lvstar 1.2s ease-in-out infinite alternate}
+@keyframes lvstar{from{transform:scale(1) rotate(-6deg)}to{transform:scale(1.15) rotate(6deg)}}
+.lvtop{font-size:44px;font-weight:900;font-style:italic;letter-spacing:2px;background:linear-gradient(100deg,#FFE27A 20%,#fff 40%,#FFB23E 60%,#FFE27A 80%);background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 3px 0 #8a4a00) drop-shadow(0 0 14px rgba(255,180,40,.7));animation:lvshine 1.6s linear infinite}
+@keyframes lvshine{to{background-position:-250% 0}}
+.lvrow{display:flex;gap:14px;align-items:baseline;justify-content:center;font-size:calc(19px * var(--fs));margin-top:8px;opacity:0;animation:tin .4s ease-out forwards}
+.lvnum{font-weight:800}.lva{opacity:.6}.lvb{display:inline-block;color:#FFD54A;animation:lvnum .5s cubic-bezier(.2,1.8,.4,1) both}
+@keyframes lvnum{0%{transform:translateY(14px) scale(.6);opacity:0}100%{transform:none;opacity:1}}
+.lvtap{color:rgba(255,255,255,.65);margin-top:14px;animation:lvfade 1s 1.4s both}
+
+/* ───── 介面風格（設定 → 介面風格；每台裝置分開記 tl_ui） ───── */
+/* 運動：橘色、粗字、圓角按鈕、卡片浮起來 */
+html[data-ui="運動"]{--bg:#f1f3f6;--card:#fff;--tx:#14161a;--tx2:#5d6470;--tx3:#99a0ab;--bd:#e3e7ed;--chip:#eef1f5;--acc:#E8590C;--accbg:#FFEBDD;--pri:#FF5A1F;--onpri:#fff}
+@media (prefers-color-scheme:dark){html[data-ui="運動"]{--bg:#0c0e12;--card:#171a20;--tx:#f2f4f7;--tx2:#a3aab5;--tx3:#6c7380;--bd:#262a33;--chip:#22262e;--acc:#FF8A4C;--accbg:#3a1c0b;--pri:#FF6B2C;--onpri:#fff}}
+html[data-ui="運動"] .card{border:none;border-radius:18px;box-shadow:0 2px 10px rgba(20,22,26,.07)}
+html[data-ui="運動"] .btn,html[data-ui="運動"] .kpk{border-radius:14px}html[data-ui="運動"] .btn.pri{font-weight:800;letter-spacing:.5px;box-shadow:0 4px 14px rgba(255,90,31,.35)}
+html[data-ui="運動"] .chip{border-radius:999px}html[data-ui="運動"] h1{font-weight:800;font-size:calc(23px * var(--fs));letter-spacing:.3px}html[data-ui="運動"] h2{font-weight:800}
+html[data-ui="運動"] nav{border-top:none;box-shadow:0 -2px 12px rgba(0,0,0,.08)}html[data-ui="運動"] nav button.on{color:var(--acc)}
+/* 紙本：米色紙張、襯線標題、咖啡色、方角、虛線分隔 */
+html[data-ui="紙本"]{--bg:#efe8dc;--card:#fbf7ef;--tx:#2b241c;--tx2:#6f6253;--tx3:#a39584;--bd:#d9cdb9;--chip:#ece3d3;--acc:#8A4B1F;--accbg:#f0dfc8;--pri:#3b2f24;--onpri:#fbf7ef}
+@media (prefers-color-scheme:dark){html[data-ui="紙本"]{--bg:#1d1a16;--card:#27231e;--tx:#efe6d8;--tx2:#b8aa96;--tx3:#80745f;--bd:#3d362d;--chip:#332d26;--acc:#E0A66B;--accbg:#3e2b19;--pri:#efe6d8;--onpri:#1d1a16}}
+html[data-ui="紙本"] h1,html[data-ui="紙本"] h2,html[data-ui="紙本"] .tbig,html[data-ui="紙本"] .bignum{font-family:"Songti TC","Noto Serif TC","PMingLiU",serif;font-weight:700}
+html[data-ui="紙本"] .card{border-radius:4px;box-shadow:2px 2px 0 var(--bd)}html[data-ui="紙本"] .btn,html[data-ui="紙本"] .chip,html[data-ui="紙本"] .kpk,html[data-ui="紙本"] .box{border-radius:3px}
+html[data-ui="紙本"] .list .it{border-bottom-style:dashed}html[data-ui="紙本"] nav{border-top:2px solid var(--tx)}html[data-ui="紙本"] nav button.on{text-decoration:underline;text-underline-offset:4px}
+/* 玻璃：漸層背景、半透明卡片、大圓角、藍紫色 */
+html[data-ui="玻璃"]{--bg:#eef0fb;--card:rgba(255,255,255,.72);--tx:#1c1d2b;--tx2:#5e6178;--tx3:#9a9cb3;--bd:rgba(120,125,170,.22);--chip:rgba(110,115,190,.1);--acc:#5B4BDB;--accbg:rgba(91,75,219,.13);--pri:#5B4BDB;--onpri:#fff}
+@media (prefers-color-scheme:dark){html[data-ui="玻璃"]{--bg:#0d0e1c;--card:rgba(40,42,70,.6);--tx:#eceefe;--tx2:#a9acd0;--tx3:#6f7299;--bd:rgba(160,165,230,.16);--chip:rgba(160,165,230,.12);--acc:#A99CFF;--accbg:rgba(169,156,255,.16);--pri:#8B7BFF;--onpri:#fff}}
+html[data-ui="玻璃"] body{background:radial-gradient(120% 60% at 0% 0%,rgba(130,110,255,.22),transparent 60%),radial-gradient(100% 50% at 100% 30%,rgba(60,190,255,.18),transparent 60%),var(--bg);background-attachment:fixed}
+html[data-ui="玻璃"] .card,html[data-ui="玻璃"] nav,html[data-ui="玻璃"] .tbox,html[data-ui="玻璃"] .restbar{-webkit-backdrop-filter:blur(18px) saturate(1.4);backdrop-filter:blur(18px) saturate(1.4)}
+html[data-ui="玻璃"] .card{border-radius:22px}html[data-ui="玻璃"] .btn,html[data-ui="玻璃"] .kpk,html[data-ui="玻璃"] .box{border-radius:16px}html[data-ui="玻璃"] .chip{border-radius:12px}
+html[data-ui="玻璃"] .btn.pri{background:linear-gradient(135deg,#6A5BFF,#3FA9FF)}html[data-ui="玻璃"] nav button.on{color:var(--acc)}
+.uipick{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:6px}.uipick button{border:2px solid var(--bd);border-radius:12px;padding:8px;background:var(--card);text-align:left}.uipick button.on{border-color:var(--acc)}
+.uipick .sw{display:flex;gap:4px;margin-bottom:6px}.uipick .sw i{flex:1;height:22px;border-radius:5px}
 </style>
+<script>try { const u = localStorage.getItem('tl_ui'); if (u) document.documentElement.dataset.ui = JSON.parse(u); } catch (e) {}</script>
 </head>
 <body>
 <div id="lp"><i></i></div>
@@ -208,7 +252,7 @@ const MD = (() => {
 
 /* ───── 基本資料 ───── */
 const 部位 = ['胸','背','前三角','側三角','後三角','二頭','三頭','前臂','腹','股四頭','腿後','臀','小腿'];
-const 版本 = '6.14（12/09 記組手感：+1 回饋、置中計時、還能做選單）';
+const 版本 = '6.15（12/09 計時不斷、還能做選完再送、介面風格、升級動畫）';
 const 分類 = ['胸','背','肩','手臂','腿','核心','有氧'];
 const 分類色 = {'胸':'#D85A30','背':'#7F77DD','肩':'#BA7517','手臂':'#D4537E','腿':'#1D9E75','核心':'#888780','有氧':'#378ADD'};
 const 器材表 = {'插片機械':['整台','單邊'],'槓片機械':['單邊','兩邊合計'],'槓鈴':['含槓','不含槓'],'史密斯':['不含槓','含槓'],'啞鈴':['每顆','兩顆合計'],'繩索':['整台','單邊'],'自體重':['自體重','加重','輔助']};
@@ -350,6 +394,23 @@ function initDefaults() {
     if (add.length) setTimeout(() => toast(`依以前的紀錄，已解鎖 ${add.length} 個成就`), 600);
   }
 }
+/* 休息計時存在手機：關掉 App、切到別的 App 再回來，時間照算、直接回到計時畫面 */
+function saveTimer() { ls.set('tl_timer', S.timer ? { t:S.timer, ex:S.cur && S.cur.ex, date:today() } : null); }
+let _tRestored = false;
+function restoreTimer() {
+  if (_tRestored) return false; _tRestored = true;
+  const x = ls.get('tl_timer', null);
+  if (!x || x.date !== today() || !x.t || Date.now() - x.t.start > 900000) return false;
+  S.timer = x.t; if (Date.now() - x.t.start >= x.t.target * 1000) S.timer.beeped = true;
+  if (x.ex && S.ex[x.ex]) { S.day = today(); S.cur = makeCur(x.ex); S.screen = 'set'; S.tView = 'big'; }
+  return true;
+}
+// 從別的 App 切回來：還在休息就直接打開大計時器
+function backToTimer() {
+  if (!S.timer || !S.cur || DAY() !== today() || ['settings','custom','tpls','tplEdit'].includes(S.screen)) return;
+  S.kp = null; S.rirAsk = false; S.changing = false; S.pickFor = null; S.screen = 'set'; S.tView = 'big'; S.fbT = 0;
+}
+window.addEventListener('pagehide', () => saveTimer());
 function load() {
   if (window.__PWA && !CFG) { LP.finish(); S.screen = 'setup'; render(); return; }
   // 先用手機上次存的資料馬上畫出來，伺服器的新資料回來再更新
@@ -357,10 +418,11 @@ function load() {
   MD.load().then(() => LP.step('model'), () => {});
   window.__three.then(() => LP.step('three'), () => {});
   window.__dataSrc = c ? '手機快取' : '伺服器';
-  if (c) { try { applyData(c); LP.step('data'); render(); } catch (e) {} }
+  if (c) { try { applyData(c); restoreTimer(); LP.step('data'); render(); } catch (e) {} }
   F3.preload();   // 人物在背景準備，不用等畫面切到主畫面
   API.call('api_init').then(d => {
     ls.set('tl_cache', d); applyData(d); initDefaults(); LP.step('data'); F3.theme();
+    if (!c && restoreTimer()) { render(); flush(); flushQ(); return; }
     // 正在打字或記組的畫面不要整頁重畫，下次換畫面就會是新資料
     if (!c || !['pick','set','custom','settings'].includes(S.screen) && !S.kp) render(); else { renderPending(); }
     flush(); flushQ();
@@ -420,7 +482,7 @@ function relayout() {
   const y = window.scrollY; document.body.style.minHeight = (window.innerHeight + 1) + 'px';
   requestAnimationFrame(() => { document.body.style.minHeight = ''; window.scrollTo(0, y + 1); window.scrollTo(0, y); if (!['pick','custom','settings'].includes(S.screen)) render(); });
 }
-document.addEventListener('visibilitychange', () => { if (!document.hidden) { flush(); flushQ(); setTimeout(relayout, 80); } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) saveTimer(); else { flush(); flushQ(); backToTimer(); setTimeout(relayout, 80); } });
 window.addEventListener('pageshow', () => setTimeout(relayout, 80));
 window.addEventListener('focus', () => setTimeout(relayout, 80));
 function renderPending() {
@@ -697,7 +759,7 @@ const F3 = (() => {
   function bind(cv) {
     let drag = null, last = 0, pin = null; const pts = new Map();
     const perPx = () => 2 * view.d * Math.tan(st.cam.fov * Math.PI / 360) / (cv.clientHeight || 1);   // 畫面上 1 px 等於幾個單位
-    const pan = (dx, dy) => { view.tx -= dx * Math.cos(yaw); view.tz += dx * Math.sin(yaw); view.ty += dy; clampView(); };   // dx：往畫面右邊、dy：往上
+    const pan = (dx, dy) => { view.tx += dx * Math.cos(yaw); view.tz -= dx * Math.sin(yaw); view.ty += dy; clampView(); };   // dx：往畫面右邊、dy：往上
     const zoomed = () => mode === 'body' && view.d < FULL.d * 0.85;
     // 以畫面上某一點為中心縮放（那一點不動）
     function zoomAt(px, py, d) {
@@ -1494,7 +1556,7 @@ function render() {
   const tabs = [['home','主畫面',NAVI.home],['day','訓練',NAVI.day],['ana','分析',NAVI.ana],['ach','成就',NAVI.ach],['settings','設定',NAVI.settings]];
   const cur = ['pick','set','summary','custom','tplpick'].includes(S.screen) ? (S.pickFor && S.pickFor.k.startsWith('te') ? 'settings' : 'day') : ['tpls','tplEdit'].includes(S.screen) ? 'settings' : S.screen;
   $('nav').innerHTML = tabs.map(t => `<button data-a="nav" data-v="${t[0]}" class="${cur === t[0] ? 'on' : ''}"><i>${t[2]}</i>${t[1]}</button>`).join('');
-  renderPending(); tickTimer(); saveCache();
+  renderPending(); tickTimer(); saveCache(); saveTimer();
   if (S.screen === 'pick') filterPick();
   if (S.screen === 'ana') periodBody();
   F3.mount();
@@ -1957,7 +2019,7 @@ function resumeRest() {
 function restStop(silent) {
   if (!S.timer) return;
   ls.set('tl_restEnd', { t:Date.now(), date:today() });
-  S.timer = null; if (!silent) render();
+  S.timer = null; saveTimer(); if (!silent) render();
 }
 function sessClock() { const st = startOf(DAY()); return DAY() === today() && st && !(sessionOf(DAY()) || {}).end ? `<div class="sessclock">本次 <b id="sessclk">${mins(st, hm())}</b> 分鐘</div>` : ''; }
 
@@ -2055,7 +2117,7 @@ function saveCardio() {
   sortLogs(); flags(); enqueue(s);
   S.edit = null; S.timer = null; S.hints = wasEdit ? [] : [['ok', `${s.w ? fmtW(s.w) + ' 公里、' : ''}${fmtDur(sec)}${fmtPace(s.w, sec) ? '，配速 ' + fmtPace(s.w, sec) + '/km' : ''}`]];
   render();
-  if (!wasEdit) { const lvAfter = figState().lv, ups = 部位.filter(p => lvAfter[p] > lvBefore[p]); F3.cheer([s.w ? `+${fmtW(s.w)} km` : `+${Math.round(sec / 60)} 分鐘`, ...ups.map(p => `${p} Lv${lvAfter[p]} ↑`)], exOf(c.ex).primary); }
+  if (!wasEdit) { const lvAfter = figState().lv, ups = 部位.filter(p => lvAfter[p] > lvBefore[p]); F3.cheer([s.w ? `+${fmtW(s.w)} km` : `+${Math.round(sec / 60)} 分鐘`], exOf(c.ex).primary); if (ups.length) setTimeout(() => levelUp(ups.map(p => [p, lvBefore[p], lvAfter[p]])), 700); }
 }
 function delModal() {
   const l = S.logs.find(x => x.id === S.confirmDel); if (!l) return '';
@@ -2149,10 +2211,28 @@ function save() {
     const L = S.logs.find(l => l.id === s.id), lvAfter = figState().lv, ups = 部位.filter(p => lvAfter[p] > lvBefore[p]);
     const msgs = ['+1'];
     if (L && L.pr) msgs.push('破紀錄！');
-    ups.forEach(p => msgs.push(`${p} Lv${lvAfter[p]} ↑`));
     F3.cheer(msgs, exOf(c.ex).primary, L && L.hard === '是');
+    if (ups.length) setTimeout(() => levelUp(ups.map(p => [p, lvBefore[p], lvAfter[p]])), 700);
   }
 }
+// 部位升級：全螢幕金光、LEVEL UP 大字、等級數字翻上去、彩色碎片噴出來、和弦音＋震動。點一下或 2.8 秒後收掉
+function levelUp(list) {
+  const old = $('lvov'); if (old) old.remove();
+  const el = document.createElement('div'); el.id = 'lvov'; el.className = 'lvov'; el.dataset.a = 'lvClose';
+  const cols = ['#FFD54A', '#FF8A3D', '#FF4D6D', '#5BD1FF', '#7CF29A', '#B98CFF'];
+  let bits = ''; for (let i = 0; i < 46; i++) { const a = Math.random() * Math.PI * 2, r = 120 + Math.random() * 190;
+    bits += `<i style="--dx:${Math.cos(a) * r}px;--dy:${Math.sin(a) * r - 60}px;--r:${Math.random() * 720 - 360}deg;background:${cols[i % cols.length]};animation-delay:${0.18 + Math.random() * 0.2}s;${i % 3 ? '' : 'border-radius:50%;'}"></i>`; }
+  el.innerHTML = `<div class="lvrays"></div><div class="lvbits">${bits}</div><div class="lvcard"><div class="lvstar">★</div><div class="lvtop">LEVEL UP!</div>
+    ${list.map(([p, a, b], i) => `<div class="lvrow" style="animation-delay:${0.45 + i * 0.25}s"><b>${esc(p)}</b><span class="lvnum"><span class="lva">Lv ${a}</span> → <span class="lvb" style="animation-delay:${0.75 + i * 0.25}s">Lv ${b}</span></span></div>`).join('')}
+    <div class="sub lvtap">點一下繼續</div></div>`;
+  document.body.appendChild(el);
+  try { navigator.vibrate && navigator.vibrate([40, 50, 40, 50, 160]); } catch (e) {}
+  try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    [523, 659, 784, 1047].forEach((f, i) => { const o = audioCtx.createOscillator(), g = audioCtx.createGain(), t = audioCtx.currentTime + i * 0.11; o.type = 'triangle'; o.frequency.value = f; o.connect(g); g.connect(audioCtx.destination);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.22, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + (i === 3 ? 0.6 : 0.22)); o.start(t); o.stop(t + 0.65); }); } catch (e) {}
+  clearTimeout(levelUp.t); levelUp.t = setTimeout(() => lvClose(), 2800);
+}
+function lvClose() { const el = $('lvov'); if (!el || el.classList.contains('out')) return; el.classList.add('out'); setTimeout(() => el.remove(), 350); }
 // 打完次數（或按確定）→ 直接跳出「還能做幾下」，選了就送出；暖身、修改時不用問
 function askRir() { return !S.edit && !S.cur.warm && !S._confirmBig && !isCardio(S.cur.ex); }
 function qualBtns(c) { return ['更深更慢','借力'].map(x => `<button class="chip ${c.q === x ? 'on' : ''}" style="flex:1;min-height:40px" data-a="qual" data-v="${x}">${x === '借力' ? '借力・不完整' : x}</button>`).join(''); }
@@ -2161,9 +2241,10 @@ function rirSheet() {
   return `<div class="kpov"><div class="kp">
   <div class="sub" style="text-align:center">${noW ? '' : fmtW(c.w) + (單位字[c.alg] || 'kg') + ' × '}${c.r} 下</div>
   <div style="text-align:center;font-size:calc(20px * var(--fs));font-weight:600;margin-top:2px">還能做幾下？</div>
-  <div class="rirgrid">${rirOpts().map(o => `<button class="kpk" data-a="rirGo" data-v="${o[1]}">${o[0]}</button>`).join('')}</div>
+  <div class="rirgrid">${rirOpts().map(o => `<button class="kpk ${c.rirSel === o[1] ? 'on' : ''}" data-a="rirPick" data-v="${o[1]}">${o[0]}</button>`).join('')}</div>
+  <button class="kpk sm unsure ${c.rirSel === 'x' ? 'on' : ''}" data-a="rirPick" data-v="x" style="width:100%;margin-top:8px;height:44px">不確定，讓系統估</button>
   <div class="row" style="margin-top:10px;gap:6px"><span class="sub" style="white-space:nowrap">動作品質</span>${qualBtns(c)}</div>
-  <div class="kpbot"><button class="kpk sm" data-a="rirCancel">取消</button><button class="kpk sm" data-a="rirGo" data-v="">不確定，讓系統估</button></div>
+  <div class="kpbot"><button class="kpk sm" data-a="rirCancel">取消</button><button class="kpk ok" data-a="rirSend" ${c.rirSel == null ? 'disabled style="opacity:.35"' : ''}>${c.rirSel == null ? '先選還能做幾下' : '送出這組'}</button></div>
   </div></div>`;
 }
 // 存完一組的提醒：破紀錄、估計的還能做、休息跟表現對不上
@@ -2469,10 +2550,14 @@ function vTestForm() {
 }
 
 /* ───── 設定 ───── */
+const 介面風格 = [['原本', '簡潔白底、黑色按鈕', ['#f6f5f2', '#ffffff', '#1f1f1d', '#185FA5']], ['運動', '橘色、粗字、圓角，有力量感', ['#f1f3f6', '#ffffff', '#FF5A1F', '#14161a']],
+  ['紙本', '米色紙張、襯線字，像訓練筆記本', ['#efe8dc', '#fbf7ef', '#3b2f24', '#8A4B1F']], ['玻璃', '漸層背景、半透明卡片、藍紫色', ['#e4e2fb', '#ffffffb8', '#5B4BDB', '#3FA9FF']]];
+function setUI(n) { if (n === '原本') { delete document.documentElement.dataset.ui; ls.set('tl_ui', ''); } else { document.documentElement.dataset.ui = n; ls.set('tl_ui', n); } F3.theme(); }
 function vSettings() {
   const st = S.settings;
   return `<h1>設定</h1><div class="sub" style="margin:-6px 0 10px">目前版本 ${版本}</div>
   <div class="card"><h2>名稱</h2><input class="txt" id="nm" value="${esc(st['名稱'] || '訓練記錄')}"><button class="btn sm" data-a="saveName" style="margin-top:8px">儲存名稱</button></div>
+  <div class="card"><h2>介面風格</h2><div class="uipick">${介面風格.map(([n, d, c]) => `<button class="${(ls.get('tl_ui', '') || '原本') === n ? 'on' : ''}" data-a="uiSet" data-v="${n}"><div class="sw">${c.map(x => `<i style="background:${x}"></i>`).join('')}</div><b>${n}</b><div class="sub">${d}</div></button>`).join('')}</div><div class="sub" style="margin-top:6px">淺色、深色都會跟著手機；每台裝置分開記</div></div>
   <div class="card"><h2>訓練範本</h2><div class="sub">${S.tpls.length} 個範本・開始訓練時可以直接選</div><button class="btn" data-a="tpls" style="margin-top:8px">管理範本</button></div>
   <div class="card"><h2>「還能做」的選項</h2><div class="chips">${['5級','3級'].map(v => `<button class="chip ${(st['還能做選項'] || '5級') === v ? 'on' : ''}" data-a="set" data-k="還能做選項" data-v="${v}">${v === '5級' ? '0／1／2／3／4+' : '到底了／還有1～2下／還很多'}</button>`).join('')}</div></div>
   <div class="card"><h2>校準</h2><div class="sub">打開後，記組畫面會多一個「校準」按鈕</div><div class="chips" style="margin-top:6px">${['否','是'].map(v => `<button class="chip ${(st['顯示校準'] || '否') === v ? 'on' : ''}" data-a="set" data-k="顯示校準" data-v="${v}">${v === '是' ? '顯示' : '不顯示'}</button>`).join('')}</div></div>
@@ -2622,10 +2707,11 @@ document.addEventListener('click', ev => {
     case 'eqOpen': c.eqOpen = true; render(); break;
     case 'eqClose': c.eqOpen = false; render(); break;
     case 'tMin': S.tView = 'small'; render(); break;
-    case 'tBig': S.tView = 'big'; render(); break;
+    case 'tBig': S.tView = 'big'; S.kp = null; S.rirAsk = false; if (S.screen !== 'set' && S.cur) { S.changing = false; S.pickFor = null; S.day = today(); S.screen = 'set'; window.scrollTo(0, 0); } render(); break;
     case 'ssPlan': planSSStart(); render(); break;
-    case 'rirGo': c.rir = v === '' ? null : Number(v); S.rirAsk = false; save(); break;
-    case 'rirCancel': S.rirAsk = false; render(); break;
+    case 'rirPick': c.rirSel = v === 'x' ? 'x' : Number(v); render(); break;
+    case 'rirSend': if (c.rirSel == null) break; c.rir = c.rirSel === 'x' ? null : c.rirSel; c.rirSel = null; S.rirAsk = false; save(); break;
+    case 'rirCancel': S.rirAsk = false; c.rirSel = null; render(); break;
     case 'kp': {
       c.eqOpen = false;
       const cur0 = v === 'w' ? (c.w == null ? '' : fmtW(c.w)) : v === 'r' ? (c.r == null ? '' : c.r) : v === 'km' ? (c.km == null ? '' : fmtW(c.km)) : (c[v] == null ? '' : c[v]);
@@ -2678,6 +2764,8 @@ document.addEventListener('click', ev => {
     case 'anaP': S.anaDays = v === 'w' ? anaWeekDays() : Number(v); { const sl = $('anaSl'); if (sl) sl.value = S.anaDays; } periodBody(); break;
     case 'anaOpen': S.anaOpen = S.anaOpen === v ? null : v; periodBody(); break;
     case 'ptg': setPartTarget(v, k === '0' ? null : partTarget(v) + Number(k)); periodBody(); break;
+    case 'lvClose': lvClose(); break;
+    case 'uiSet': setUI(v); render(); break;
     case 'fontSz': ls.set('tl_fs', Number(v)); applyFont(); render(); break;
     case 'autoMin': { const n = Math.max(5, Math.min(90, Number(S.settings['自動結算分鐘'] || 20) + Number(v))); S.settings['自動結算分鐘'] = String(n); sendQ('api_saveSetting', ['自動結算分鐘', String(n)], '自動結算分鐘'); render(); break; }
     case 'restGo': S.hints = []; restStop(); toast('開始下一組'); break;
