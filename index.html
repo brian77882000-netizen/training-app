@@ -100,6 +100,11 @@ input.txt,select.txt{width:100%;font:inherit;padding:9px 10px;border:1px solid v
 .btn.fin{background:var(--ok);color:var(--card);border-color:transparent;font-weight:700;height:56px;font-size:calc(17px * var(--fs))}
 .btn.fin.stick{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom));box-shadow:0 4px 16px rgba(0,0,0,.25);margin-top:12px;z-index:5}
 .sson{border:2px solid var(--acc)}.sstag{font-size:calc(12px * var(--fs));color:var(--acc);font-weight:600;margin-bottom:4px}.ssmini .ssab{display:inline-flex;width:26px;height:26px;border-radius:50%;background:var(--accbg);color:var(--acc);align-items:center;justify-content:center;margin-right:8px}
+.fignote{margin-top:4px;text-align:center}.fignote>summary{list-style:none;cursor:pointer;font-size:calc(12px * var(--fs));color:var(--tx3)}.fignote>summary::-webkit-details-marker{display:none}.fignote .sub{text-align:left;margin-top:4px}
+.jump{display:flex;gap:6px;overflow-x:auto;position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0;margin:0 0 4px;scrollbar-width:none}.jump::-webkit-scrollbar{display:none}.jump .chip{flex:none}
+.spark{width:82px;height:24px;flex:none;color:var(--acc);margin:0 6px;opacity:.9}
+.onboard{border:2px solid var(--acc)}
+.sgrp{margin:0 0 6px}.sgrp>summary{list-style:none;cursor:pointer;font-weight:700;font-size:calc(15px * var(--fs));color:var(--tx2);padding:10px 4px 6px;display:flex;align-items:center;gap:6px}.sgrp>summary::-webkit-details-marker{display:none}.sgrp>summary::after{content:'▾';margin-left:auto;transition:transform .2s}.sgrp:not([open])>summary::after{transform:rotate(-90deg)}.sgrp:not([open])>summary{border-bottom:1px solid var(--bd)}
 .sstabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.sstabs button{border:2px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:8px;text-align:left;font-size:calc(14px * var(--fs))}.sstabs button.on{border-color:var(--acc);background:var(--accbg);color:var(--acc)}
 .mini{font-size:calc(11px * var(--fs));padding:1px 5px;border-radius:5px;background:var(--chip);color:var(--tx2);margin-left:4px}
 .f3slot{height:340px;position:relative;touch-action:none}.f3slot.focus{height:210px;border:1px solid var(--bd);border-radius:10px;overflow:hidden;margin-top:8px}.f3slot canvas{width:100%;height:100%;display:block;cursor:grab}
@@ -199,6 +204,11 @@ const API = {
   }
 };
 
+// 伺服器紀錄的快照（IndexedDB tl/kv/logs）：開 App 時把版本給伺服器，紀錄沒變伺服器就不用整份傳回來
+const KV = {
+  get(k) { return MD.db().then(d => new Promise(ok => { const q = d.transaction('kv').objectStore('kv').get(k); q.onsuccess = () => ok(q.result || null); q.onerror = () => ok(null); })).catch(() => null); },
+  put(k, v) { return MD.db().then(d => new Promise(ok => { const tx = d.transaction('kv', 'readwrite'); tx.objectStore('kv').put(v, k); tx.oncomplete = ok; tx.onerror = tx.onabort = () => ok(); })).catch(() => {}); }
+};
 /* ───── 開 App 的讀取進度（上方細條＋載入中的字） ───── */
 // 四段：訓練資料、3D 引擎、人物模型、建立人物。每段完成就往前跳，等待中慢慢往下一段爬，不會看起來卡住
 const LP = (() => {
@@ -249,12 +259,12 @@ const MD = (() => {
     })();
     return p;
   }
-  return { load };
+  return { load, db };
 })();
 
 /* ───── 基本資料 ───── */
 const 部位 = ['胸','背','前三角','側三角','後三角','二頭','三頭','前臂','腹','股四頭','腿後','臀','小腿'];
-const 版本 = '6.19（12/13 倒三角、器材圖皮膚、動作示範）';
+const 版本 = '6.20（12/13 盤點剩下的：設定分組、改刪身體數據等）';
 const 分類 = ['胸','背','肩','手臂','腿','核心','有氧'];
 const 分類色 = {'胸':'#D85A30','背':'#7F77DD','肩':'#BA7517','手臂':'#D4537E','腿':'#1D9E75','核心':'#888780','有氧':'#378ADD'};
 const 器材表 = {'插片機械':['整台','單邊'],'槓片機械':['單邊','兩邊合計'],'槓鈴':['含槓','不含槓'],'史密斯':['不含槓','含槓'],'啞鈴':['每顆','兩顆合計'],'繩索':['整台','單邊'],'自體重':['自體重','加重','輔助']};
@@ -267,8 +277,12 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pad = n => ('0' + n).slice(-2);
 const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
-const today = () => ymd(new Date());
-const hm = () => { const d = new Date(); return pad(d.getHours()) + ':' + pad(d.getMinutes()); };
+// 跨午夜：凌晨 4 點前、前一天有紀錄而且還沒結算，就還算前一天（時間寫成 24:30 這樣接下去，排序、算分鐘都對）
+const lateDay = d => { if (d.getHours() >= 4 || typeof S === 'undefined' || !S.logs || !S.sessions) return null;
+  const y = ymd(new Date(d.getTime() - 864e5)), se = S.sessions.find(x => x.date === y);
+  return S.logs.some(l => l.date === y) && !(se && se.end) ? y : null; };
+const today = () => { const d = new Date(); return lateDay(d) || ymd(d); };
+const hm = () => { const d = new Date(); return pad(d.getHours() + (lateDay(d) ? 24 : 0)) + ':' + pad(d.getMinutes()); };
 const addDays = (s, n) => { const d = new Date(s + 'T00:00:00'); d.setDate(d.getDate() + n); return ymd(d); };
 const r1 = n => Math.round(n * 10) / 10;
 const fmtW = w => w == null ? '' : (Math.round(w * 100) / 100).toString();
@@ -375,6 +389,10 @@ function applyData(d) {
       else if (it.fn === 'api_saveSession') { const o = JSON.parse(it.args[0]), cur = S.sessions.find(x => x.date === o.date); if (cur) Object.assign(cur, o); else S.sessions.push(Object.assign({ start:'', end:'' }, o)); }
       else if (it.fn === 'api_saveBody') { S.body.push(JSON.parse(it.args[0])); S.body.sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : 0); }
       else if (it.fn === 'api_saveTest') S.tests.push(JSON.parse(it.args[0]));
+      else if (it.fn === 'api_editBody' || it.fn === 'api_editTest') {   // 還沒送出的修改／刪除先套上去
+        const o = JSON.parse(it.args[0]), m = o.match, A = it.fn === 'api_editBody' ? S.body : S.tests;
+        const j = A.findIndex(x => it.fn === 'api_editBody' ? x.date === m.date && (x.time || '') === m.time : x.name === m.name && x.start === m.start);
+        if (j >= 0) { if (o.data) A[j] = o.data; else A.splice(j, 1); } }
       else if (it.fn === 'api_saveTemplates') S.tpls = tplsFrom(JSON.parse(it.args[0]));
       else if (it.fn === 'api_saveExercise') { const e = JSON.parse(it.args[0]); S.ex[e.name] = Object.assign(S.ex[e.name] || {}, e, { rest:e.rest === '' ? null : e.rest }); }
     } catch (e) {}
@@ -424,7 +442,12 @@ function load() {
   window.__dataSrc = c ? '手機快取' : '伺服器';
   if (c) { try { applyData(c); restoreTimer(); LP.step('data'); render(); } catch (e) {} }
   F3.preload();   // 人物在背景準備，不用等畫面切到主畫面
-  API.call('api_init').then(d => {
+  let snap = null;
+  Promise.race([KV.get('logs'), new Promise(ok => setTimeout(() => ok(null), 800))]).then(sn => { snap = sn && sn.key && Array.isArray(sn.logs) ? sn : null;
+    return API.call('api_init', JSON.stringify({ logsKey:snap ? snap.key : '' })); }).then(d => {
+    if (d.logs == null && snap && d.logsKey === snap.key) { d.logs = snap.logs; window.__dataSrc += '・紀錄沒變沒重傳'; }
+    else { if (d.logsKey && d.logs) KV.put('logs', { key:d.logsKey, logs:d.logs }); }
+    if (!Array.isArray(d.logs)) throw new Error('紀錄沒有傳回來');
     ls.set('tl_cache', d); applyData(d); initDefaults(); LP.step('data'); F3.theme();
     if (!c && restoreTimer()) { render(); flush(); flushQ(); return; }
     // 正在打字或記組的畫面不要整頁重畫，下次換畫面就會是新資料
@@ -457,13 +480,15 @@ function sendQ(fn, args, key) {
   if (k) q = q.filter(x => x.k !== k);
   q.push({ fn, args, k, id:uid() }); ls.set('tl_oq', q); flushQ();
 }
+const qNoFn = new Set();
 function flushQ() {
   if (qBusy) return;
-  const it = ls.get('tl_oq', [])[0]; if (!it) return;
+  // 伺服器還沒更新（Code 還是舊版、沒有這個功能）：這種先跳過，不要卡住後面的；下次開 App 再試
+  const it = ls.get('tl_oq', []).find(x => !qNoFn.has(x.fn)); if (!it) return;
   qBusy = true;
   API.call(it.fn, ...it.args).then(() => {
     ls.set('tl_oq', ls.get('tl_oq', []).filter(x => x.id !== it.id)); qBusy = false; flushQ();
-  }).catch(() => { qBusy = false; });
+  }).catch(e => { qBusy = false; if (/沒有這個功能|not found|is not a function|找不到/.test(String(e && e.message || e))) { qNoFn.add(it.fn); flushQ(); } });
 }
 setInterval(flushQ, 15000);
 window.addEventListener('online', flushQ);
@@ -746,7 +771,7 @@ const F3 = (() => {
     loading = Promise.all([window.__three, MD.load()]).then(paintNow).then(() => FIG3D.load()).then(D => {
       const canvas = document.createElement('canvas'); canvas.className = 'f3cv';
       const r = new THREE.WebGLRenderer({ canvas, antialias:true });
-      r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+      r.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));   // 1.5 倍解析度：看起來差不多，iPhone 比較不熱、不耗電
       const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(22, 1, 1, 200);
       const F = FIG3D.build(D, THREE); scene.add(F.group);
       st = { r, scene, cam, F, canvas, box:F.bbox(PARTS, 0) };
@@ -815,9 +840,12 @@ const F3 = (() => {
     c.position.set(view.tx + Math.sin(yaw) * Math.cos(pitch) * d, view.ty + Math.sin(pitch) * d, view.tz + Math.cos(yaw) * Math.cos(pitch) * d);
     c.lookAt(view.tx, view.ty, view.tz);
   }
+  let lastT = 0;
   function loop(now) {
     requestAnimationFrame(loop);
     if (!st || !st.canvas.isConnected || document.hidden) return;
+    if (!need && now - lastT < 31) return;   // 動畫（走路、跑步、動作示範）每秒 30 格；手指拖動時照樣每格都畫
+    lastT = now;
     if (st.F.tick(now)) need = true;
     if (pulse) {                                   // 存完一組：練到的肌肉鼓一下
       const k = (now - pulse.t0) / 1100;   // 鼓兩下：先大後小（像心跳／充血）
@@ -900,11 +928,11 @@ function figCard() {
     const ups = zs.filter(up).map(z => 區名[z]), downs = zs.filter(z => !up(z)).map(z => 區名[z]);
     const md = F.note.date.slice(5).replace('-', '/');
     const msg = [ups.length ? `${ups.join('、')}真的有長，全部保留` : '', downs.length ? `${downs.join('、')}上次量測後多長的部分保留 ${Math.round(F.keep * 100)}%` : ''].filter(Boolean).join('；');
-    note = (F.calibrating ? `依 ${md} InBody 校正中：` : `${md} InBody 校正完成：`) + msg;
+    note = [F.calibrating ? `${md} InBody 校正中` : `${md} InBody 已校正`, msg];
   }
   return `<div class="card fig-card"><div class="f3slot" data-mode="body"></div>
   <div class="row" style="justify-content:center;gap:6px;margin-top:4px">${['站立','走路','跑步'].map(m => `<button class="chip ${F3.motion === m ? 'on' : ''}" data-a="motion" data-v="${m}">${m}</button>`).join('')}</div>
-  ${note ? `<div class="hint" style="margin-top:6px">${esc(note)}</div>` : ''}
+  ${note ? `<details class="fignote"><summary>${esc(note[0])}・點開看</summary><div class="sub">${esc(note[1])}</div></details>` : ''}
   <details style="margin-top:6px"><summary class="sub">各部位等級與近 4 週硬組</summary><div class="lvgrid">${top.map(p => `<div><span>${p}</span><b>Lv ${F.lv[p]}</b><span class="sub">${F.shade[p]} 組／週</span></div>`).join('')}</div>
   <div class="sub" style="margin-top:6px">深淺＝近 4 週每週硬組（12 組最深）；肌肉大小＝從 ${F.start.replace(/-/g, '/')} 起累積的訓練，會比現實長得快，InBody 進來時校正。左右拖動可以旋轉，兩指捏合（電腦用滾輪）可以放大，點兩下回原本的大小。</div></details></div>`;
 }
@@ -1694,9 +1722,21 @@ function calHTML() {
   <div class="chips sub" style="margin-top:8px;gap:10px">${分類.map(g => `<span><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${分類色[g]};margin-right:3px"></span>${g}</span>`).join('')}</div></div>`;
 }
 
+// 第一次用（還沒有任何紀錄、也沒做過引導）：主畫面上方跳出引導卡，選底子、還能做的選項、每週練幾天、叫什麼名字
+function onboard() {
+  if (S.logs.length || S.settings['引導完成'] === '是' || S._obSkip) return '';
+  const st = S.settings, ch = (k, opts, d) => `<div class="chips" style="margin-top:4px">${opts.map(([v, n]) => `<button class="chip ${(st[k] || d) === v ? 'on' : ''}" data-a="set" data-k="${k}" data-v="${v}">${n}</button>`).join('')}</div>`;
+  return `<div class="card onboard"><h2>歡迎！先設定 4 件事</h2>
+  <div class="sub">1. 這個 App 叫什麼</div><div class="row" style="gap:6px;margin-top:4px"><input class="txt sp" id="obName" value="${esc(st['名稱'] || '')}" placeholder="例如：娘娘的訓練"><button class="chip" data-a="obName">好</button></div>
+  <div class="sub" style="margin-top:10px">2. 現在的肌肉量（人物從這裡開始長）</div>${ch('人物底子', [['0.15','偏瘦'],['0.3','一般'],['0.45','有底子']], '0.3')}
+  <div class="sub" style="margin-top:10px">3. 每組做完要選「還能做幾下」，你想要哪種選法</div>${ch('還能做選項', [['5級','0／1／2／3／4+（精細）'],['3級','到底了／還有1～2下／還很多（簡單）']], '5級')}
+  <div class="sub" style="margin-top:10px">4. 一週大概練幾天</div>${ch('每週訓練天數', [['2','2 天'],['3','3 天'],['4','4 天'],['5','5 天'],['6','6 天']], '4')}
+  <div class="sub" style="margin-top:10px">之後都可以在「設定」改。按「訓練」→ 選範本或自由訓練，就能開始記第一組。</div>
+  <button class="btn pri" data-a="obDone" style="margin-top:10px">好了，開始用</button></div>`;
+}
 function vHome() {
   const name = esc(S.settings['名稱'] || '訓練記錄');
-  return `<div class="row"><h1 class="sp">${name}</h1><span class="sub" style="font-size:calc(11px * var(--fs))">v${版本.split('（')[0]}</span></div><div id="pend" class="pend"></div>${figCard()}${calHTML()}
+  return onboard() + `<div class="row"><h1 class="sp">${name}</h1><span class="sub" style="font-size:calc(11px * var(--fs))">v${版本.split('（')[0]}</span></div><div id="pend" class="pend"></div>${figCard()}${calHTML()}
   <button class="btn pri" data-a="train" style="margin-top:4px;height:54px;font-size:calc(18px * var(--fs))">訓練</button>`;
 }
 function vDay() {
@@ -1719,7 +1759,10 @@ function vDay() {
 }
 
 function vPick() {
-  const recent = []; for (let i = S.logs.length - 1; i >= 0 && recent.length < 10; i--) if (!recent.includes(S.logs[i].ex)) recent.push(S.logs[i].ex);
+  // 常用：近 8 週做過的天數多的排前面（同樣多看最近一次），最多 12 個
+  const since = addDays(today(), -56), days = {}, last = {};
+  S.logs.forEach(l => { if (l.date < since) return; (days[l.ex] = days[l.ex] || new Set()).add(l.date); if (!last[l.ex] || l.date > last[l.ex]) last[l.ex] = l.date; });
+  const recent = Object.keys(days).filter(n => S.ex[n]).sort((a, b) => days[b].size - days[a].size || (last[b] > last[a] ? 1 : -1)).slice(0, 12);
   const PF = S.pickFor, pft = PF ? { planAdd:'加動作到今天的清單', planSwap:'換動作', teAdd:'範本：加動作', teSwap:'範本：換動作' }[PF.k] : '';
   let h = `<div class="row"><button class="btn sm" data-a="${PF ? 'pickBack' : S.changing || S.pickSS ? 'backSet' : 'go'}" data-v="day">‹ 返回</button><h1 class="sp" style="margin:0 0 0 6px">${PF ? pft : S.pickSS ? '超級組：選第二個動作' : S.changing ? '換動作' : '選動作'}</h1></div>
   <input class="txt" id="q" placeholder="搜尋動作" style="margin:10px 0" autocomplete="off">
@@ -1741,8 +1784,11 @@ function filterPick() {
     const part = S.pickFor ? S.pickFor.part : S.changing && S.cur ? exOf(S.cur.ex).primary : '';
     if (part) { const use = {}; S.logs.forEach(l => use[l.ex] = (use[l.ex] || 0) + 1); const m = all.filter(e => e.primary === part && e.group !== '有氧').sort((a, b) => (use[b.name] || 0) - (use[a.name] || 0)); if (m.length) h += `<div class="sec">同部位（${part}）</div><div class="exgrid">${m.map(e => btn(e.name)).join('')}</div>`; }
     if (S.pickFor && /Add$/.test(S.pickFor.k)) { const m = all.filter(e => e.group === '有氧'); if (m.length) h += `<div class="sec">有氧（跑步）</div><div class="exgrid">${m.map(e => btn(e.name)).join('')}</div>`; }
-    if (S._recent.length) h += `<div class="sec">最近</div><div class="exgrid">${S._recent.map(btn).join('')}</div>`;
-    分類.forEach(g => { const m = all.filter(e => e.group === g); if (m.length) h += `<div class="sec">${g}</div><div class="exgrid">${m.map(e => btn(e.name)).join('')}</div>`; });
+    // 分類跳轉：點一下捲到那一類
+    const gs = (S._recent.length ? ['常用'] : []).concat(分類.filter(g => all.some(e => e.group === g)));
+    h = `<div class="jump">${gs.map(g => `<button class="chip" data-a="pickJump" data-v="${g}">${g}</button>`).join('')}</div>` + h;
+    if (S._recent.length) h += `<div class="sec" id="pg_常用">常用（近 8 週）</div><div class="exgrid">${S._recent.map(btn).join('')}</div>`;
+    分類.forEach(g => { const m = all.filter(e => e.group === g); if (m.length) h += `<div class="sec" id="pg_${g}">${g}</div><div class="exgrid">${m.map(e => btn(e.name)).join('')}</div>`; });
     const other = all.filter(e => !分類.includes(e.group)); if (other.length) h += `<div class="sec">其他</div><div class="exgrid">${other.map(e => btn(e.name)).join('')}</div>`;
   }
   $('pickList').innerHTML = h;
@@ -2445,7 +2491,7 @@ function autoEnd(quiet) {
   const run = ls.get('tl_cardio', null);
   if (run && run.date === t && Date.now() - run.t < 4 * 3600e3) return;      // 正在跑步（開了跑步頁還沒存），不結算
   if (mins(last.time, hm()) < lim) return;
-  const [hh, mm] = last.time.split(':').map(Number), x = Math.min(23 * 60 + 59, hh * 60 + mm + 2);
+  const [hh, mm] = last.time.split(':').map(Number), x = Math.min(hh >= 24 ? 27 * 60 + 59 : 23 * 60 + 59, hh * 60 + mm + 2);
   saveSession({ date:t, start:startOf(t), end:pad(Math.floor(x / 60)) + ':' + pad(x % 60) });
   if (S.timer) S.timer = null;
   if (!quiet && ['day','set','home','summary'].includes(S.screen)) render();
@@ -2529,6 +2575,13 @@ function vAna() {
   const prev = partSets(addDays(ws, -28), addDays(ws, -1)); 部位.forEach(p => avg[p] = r1((prev[p].yes + prev[p].maybe) / 4));
   let h = `<h1>分析</h1>${periodCard()}`;
   // 動作趨勢
+  // 小折線：近 12 週每週最好的推估極限（沒練的週跳過），最後一點加粗
+  const spark = (k, t) => { const w0 = addDays(t, -83), W = new Array(12).fill(0);
+    S.logs.forEach(l => { if (l.type !== '正式' || !l.e1 || l.date < w0 || key(l) !== k) return; const i = Math.min(11, Math.floor(daysBetween(w0, l.date) / 7)); W[i] = Math.max(W[i], l.e1); });
+    const P = W.map((v, i) => [i, v]).filter(x => x[1] > 0); if (P.length < 2) return '<span class="spark"></span>';
+    const lo = Math.min(...P.map(x => x[1])), hi = Math.max(...P.map(x => x[1])), rg = hi - lo || 1, X = i => 2 + i * 6.9, Y = v => 22 - (v - lo) / rg * 18;
+    const pts = P.map(([i, v]) => X(i).toFixed(1) + ',' + Y(v).toFixed(1)).join(' '), [li, lv] = P[P.length - 1];
+    return `<svg class="spark" viewBox="0 0 82 24" aria-label="近 12 週走勢"><polyline points="${pts}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${X(li).toFixed(1)}" cy="${Y(lv).toFixed(1)}" r="2.4" fill="currentColor"/></svg>`; };
   const since = addDays(t, -56), mid = addDays(t, -28), recent = addDays(t, -42);
   const groups = {};
   S.logs.forEach(l => { if (l.type === '正式' && l.e1 && l.date >= since && !(l.note || '').includes('不列入')) (groups[key(l)] = groups[key(l)] || []).push(l); });
@@ -2542,7 +2595,7 @@ function vAna() {
   h += `<div class="card"><h2>動作趨勢（推估極限，近 4 週 vs 前 4 週）</h2>` + (rows.length ? `<div class="list">${rows.map(r => {
     const d = r.a && r.b ? r1((r.a - r.b) / r.b * 100) : null;
     const arrow = d == null ? '' : d > 1 ? `<span class="tag ok">↑ ${d}%</span>` : d < -1 ? `<span class="tag warn">↓ ${Math.abs(d)}%</span>` : `<span class="tag">→ 持平</span>`;
-    return `<div class="it"><div class="sp"><div>${esc(r.ex)}</div><div class="sub">${r.eq}・${r.alg}　${r.a || '—'}${r.b ? `（前 ${r.b}）` : ''}</div></div>${r.stuck ? '<span class="tag warn">停滯</span>' : ''}${arrow}</div>`;
+    return `<div class="it"><div class="sp"><div>${esc(r.ex)}</div><div class="sub">${r.eq}・${r.alg}　${r.a || '—'}${r.b ? `（前 ${r.b}）` : ''}</div></div>${spark(r.k, t)}${r.stuck ? '<span class="tag warn">停滯</span>' : ''}${arrow}</div>`;
   }).join('')}</div>` : '<div class="sub">近 8 週沒有可比較的紀錄</div>') + `<div class="sub" style="margin-top:6px">停滯：近 6 週練了 3 次以上，最近 3 次在重量、次數、還能做、硬組數、休息、動作品質都沒有比以前好（借力的組不算）</div></div>`;
   const gc = gainCounts(addDays(t, -27), t), gn = Object.values(gc).reduce((a, b) => a + b, 0);
   h += `<div class="card"><h2>近 4 週的進步（共 ${gn} 次）</h2><div class="grid2" style="grid-template-columns:repeat(3,1fr)">${Object.entries(gc).map(([k, v]) => `<div class="stat"><span class="sub">${k}</span><b>${v}</b></div>`).join('')}</div><div class="sub" style="margin-top:6px">每個動作每次訓練跟自己以前比，哪一項變好就記一次</div></div>`;
@@ -2640,11 +2693,14 @@ function vBody() {
       h += `<div class="sub" style="margin-top:6px">骨骼肌 ${ds > 0 ? '+' : ''}${ds} kg，體重 ${dw > 0 ? '+' : ''}${dw} kg。InBody 每次誤差大約 ±0.5 kg，看趨勢要連續幾次一起看。</div>`;
     }
   } else h += `<div class="sub">還沒有身體數據</div>`;
-  h += `<button class="btn" data-a="bodyForm" style="margin-top:8px">新增量測</button>`;
-  if (S._bodyForm) h += `<div class="frm">${[['日期','date','date',today()],['時間','time','time',hm()]].concat(items.map(([n, k]) => [n, k, 'number', ''])).concat([['體脂肪 kg','fat','number',''],['除脂體重','ffm','number','']]).map(([n, k, ty, v]) => `<div><label>${n}</label><input id="bf_${k}" type="${ty}" ${ty === 'number' ? 'inputmode="decimal" step="0.1"' : ''} value="${v}"></div>`).join('')}</div><button class="btn pri" data-a="saveBody" style="margin-top:8px">儲存量測</button><div class="sub" style="margin-top:4px">只填有的就好。各部位肌肉填了，人物會分手臂、軀幹、腿分開校正。</div>`;
+  // 全部量測：點一筆可以修改、刪除
+  if (B.length) h += `<details class="blist"${S._bodyEdit != null ? ' open' : ''}><summary class="sub">全部量測（${B.length} 筆）・點一筆可以修改、刪除</summary><div class="list">${B.map((x, i) => [x, i]).reverse().map(([x, i]) => `<div class="it" data-a="bodyEdit" data-v="${i}"${S._bodyEdit === i ? ' style="background:var(--accbg)"' : ''}><span class="sp">${x.date.replace(/-/g, '/')} ${x.time || ''}</span><span class="sub">${[x.weight != null ? `體重 ${x.weight}` : '', x.smm != null ? `骨骼肌 ${x.smm}` : '', x.pbf != null ? `體脂 ${x.pbf}%` : ''].filter(Boolean).join('・')}</span></div>`).join('')}</div></details>`;
+  const ed = S._bodyEdit != null ? B[S._bodyEdit] : null;
+  h += ed ? '' : `<button class="btn" data-a="bodyForm" style="margin-top:8px">新增量測</button>`;
+  if (S._bodyForm || ed) h += `${ed ? `<div class="sub" style="margin-top:8px"><b>修改 ${ed.date.replace(/-/g, '/')} 這筆</b></div>` : ''}<div class="frm">${[['日期','date','date',today()],['時間','time','time',hm()]].concat(items.map(([n, k]) => [n, k, 'number', ''])).concat([['體脂肪 kg','fat','number',''],['除脂體重','ffm','number','']]).map(([n, k, ty, v]) => `<div><label>${n}</label><input id="bf_${k}" type="${ty}" ${ty === 'number' ? 'inputmode="decimal" step="0.1"' : ''} value="${ed ? (ed[k] == null ? '' : ed[k]) : v}"></div>`).join('')}</div><button class="btn pri" data-a="saveBody" style="margin-top:8px">${ed ? '儲存修改' : '儲存量測'}</button>${ed ? `<div class="row" style="gap:8px;margin-top:8px"><button class="chip bigc sp" data-a="bodyCancel">取消</button><button class="chip bigc sp" data-a="bodyDel" style="color:#D33F3F${S.delArm === 'body' ? ';background:#D33F3F;color:#fff' : ''}">${S.delArm === 'body' ? '再按一次確定刪除' : '刪除這筆'}</button></div>` : ''}<div class="sub" style="margin-top:4px">只填有的就好。各部位肌肉填了，人物會分手臂、軀幹、腿分開校正。</div>`;
   return h + `</div>`;
 }
-function vTest(tst) {
+function vTest(tst, i) {
   const len = Math.max(1, Math.round((new Date(tst.end) - new Date(tst.start)) / 864e5));
   const bs = addDays(tst.start, -len), be = addDays(tst.start, -1), ds = tst.start, de = tst.end < today() ? tst.end : today();
   let res = '';
@@ -2657,27 +2713,31 @@ function vTest(tst) {
     res = `${tst.metric} 推估極限：之前 ${best(bs, be) || '—'} → 期間 ${best(ds, de) || '—'}`;
   }
   const done = tst.end < today();
-  return `<div class="hint ${done ? 'ok' : ''}"><b>${esc(tst.name)}</b>　${tst.start.slice(5)}～${tst.end.slice(5)}${done ? '（已結束）' : ''}<br>只改了：${esc(tst.change || '—')}<br>${esc(res)}</div>`;
+  return `<div class="hint ${done ? 'ok' : ''}"><div class="row" style="align-items:flex-start"><span class="sp"><b>${esc(tst.name)}</b>　${tst.start.slice(5)}～${tst.end.slice(5)}${done ? '（已結束）' : ''}</span><button class="chip" data-a="testEdit" data-v="${i}">${S._testEdit === i ? '收起' : '修改'}</button></div>只改了：${esc(tst.change || '—')}<br>${esc(res)}</div>`;
 }
 function vTestForm() {
-  const opts = 部位.concat([...new Set(S.logs.slice(-300).map(l => l.ex))]);
-  return `<div style="margin-top:10px;display:grid;gap:8px">
-  <input class="txt" id="tn" placeholder="名稱，例如：蛋白質分配六週">
-  <div class="grid2"><input class="txt" id="ts" type="date" value="${today()}"><input class="txt" id="te" type="date" value="${addDays(today(), 42)}"></div>
-  <input class="txt" id="tc" placeholder="只改了什麼">
-  <select class="txt" id="tm2">${opts.map(o => `<option>${esc(o)}</option>`).join('')}</select>
-  <button class="btn pri" data-a="saveTest">儲存驗證</button></div>`;
+  const ed = S._testEdit != null ? S.tests[S._testEdit] : null;
+  const opts = [...new Set((ed ? [ed.metric] : []).concat(部位, S.logs.slice(-300).map(l => l.ex)))];
+  return `<div style="margin-top:10px;display:grid;gap:8px">${ed ? `<div class="sub"><b>修改「${esc(ed.name)}」</b></div>` : ''}
+  <input class="txt" id="tn" placeholder="名稱，例如：蛋白質分配六週" value="${ed ? esc(ed.name) : ''}">
+  <div class="grid2"><input class="txt" id="ts" type="date" value="${ed ? ed.start : today()}"><input class="txt" id="te" type="date" value="${ed ? ed.end : addDays(today(), 42)}"></div>
+  <input class="txt" id="tc" placeholder="只改了什麼" value="${ed ? esc(ed.change || '') : ''}">
+  <select class="txt" id="tm2">${opts.map(o => `<option${ed && o === ed.metric ? ' selected' : ''}>${esc(o)}</option>`).join('')}</select>
+  <button class="btn pri" data-a="saveTest">${ed ? '儲存修改' : '儲存驗證'}</button>${ed ? `<button class="chip bigc" data-a="testDel" style="color:#D33F3F${S.delArm === 'test' ? ';background:#D33F3F;color:#fff' : ''}">${S.delArm === 'test' ? '再按一次確定刪除' : '刪除這個驗證'}</button>` : ''}</div>`;
 }
 
 /* ───── 設定 ───── */
 const 介面風格 = [['原本', '簡潔白底、黑色按鈕', ['#f6f5f2', '#ffffff', '#1f1f1d', '#185FA5']], ['運動', '橘色、粗字、圓角，有力量感', ['#f1f3f6', '#ffffff', '#FF5A1F', '#14161a']],
   ['紙本', '米色紙張、襯線字，像訓練筆記本', ['#efe8dc', '#fbf7ef', '#3b2f24', '#8A4B1F']], ['玻璃', '漸層背景、半透明卡片、藍紫色', ['#e4e2fb', '#ffffffb8', '#5B4BDB', '#3FA9FF']]];
 function setUI(n) { if (n === '原本') { delete document.documentElement.dataset.ui; ls.set('tl_ui', ''); } else { document.documentElement.dataset.ui = n; ls.set('tl_ui', n); } F3.theme(); }
+// 設定頁分組（記錄／人物／顯示／資料），可以收合；收起來的組記在這台裝置（tl_sclose）
+function sOpen(g) { return ls.get('tl_sclose', []).includes(g) ? '' : ' open'; }
+document.addEventListener('toggle', e => { const d = e.target; if (!d.classList || !d.classList.contains('sgrp')) return;
+  const c = new Set(ls.get('tl_sclose', [])); if (d.open) c.delete(d.dataset.g); else c.add(d.dataset.g); ls.set('tl_sclose', [...c]); }, true);
 function vSettings() {
   const st = S.settings;
   return `<h1>設定</h1><div class="sub" style="margin:-6px 0 10px">目前版本 ${版本}</div>
-  <div class="card"><h2>名稱</h2><input class="txt" id="nm" value="${esc(st['名稱'] || '訓練記錄')}"><button class="btn sm" data-a="saveName" style="margin-top:8px">儲存名稱</button></div>
-  <div class="card"><h2>介面風格</h2><div class="uipick">${介面風格.map(([n, d, c]) => `<button class="${(ls.get('tl_ui', '') || '原本') === n ? 'on' : ''}" data-a="uiSet" data-v="${n}"><div class="sw">${c.map(x => `<i style="background:${x}"></i>`).join('')}</div><b>${n}</b><div class="sub">${d}</div></button>`).join('')}</div><div class="sub" style="margin-top:6px">淺色、深色都會跟著手機；每台裝置分開記</div></div>
+  <details class="sgrp" data-g="記錄"${sOpen('記錄')}><summary>記錄</summary>
   <div class="card"><h2>訓練範本</h2><div class="sub">${S.tpls.length} 個範本・開始訓練時可以直接選</div><button class="btn" data-a="tpls" style="margin-top:8px">管理範本</button></div>
   <div class="card"><h2>「還能做」的選項</h2><div class="chips">${['5級','3級'].map(v => `<button class="chip ${(st['還能做選項'] || '5級') === v ? 'on' : ''}" data-a="set" data-k="還能做選項" data-v="${v}">${v === '5級' ? '0／1／2／3／4+' : '到底了／還有1～2下／還很多'}</button>`).join('')}</div></div>
   <div class="card"><h2>校準</h2><div class="sub">打開後，記組畫面會多一個「校準」按鈕</div><div class="chips" style="margin-top:6px">${['否','是'].map(v => `<button class="chip ${(st['顯示校準'] || '否') === v ? 'on' : ''}" data-a="set" data-k="顯示校準" data-v="${v}">${v === '是' ? '顯示' : '不顯示'}</button>`).join('')}</div></div>
@@ -2685,19 +2745,27 @@ function vSettings() {
   <div class="card"><h2>預設目標</h2><div class="sub">沒有個別設定的動作，下一組重量建議用這個目標</div><div class="chips" style="margin-top:6px">${['0-1','1-2','2-3'].map(v => `<button class="chip ${(st['目標還能做'] || '1-2') === v ? 'on' : ''}" data-a="set" data-k="目標還能做" data-v="${v}">還能做 ${v.replace('-', '～')} 下</button>`).join('')}</div></div>
   <div class="card"><h2>預設休息時間</h2>${[['大動作休息秒', 120], ['小動作休息秒', 90]].map(([k, d]) => `<div class="row" style="margin:6px 0"><span class="sp">${k.replace('休息秒', '')}</span><button class="chip" data-a="restDef" data-k="${k}" data-v="-15">−15</button><b style="width:52px;text-align:center">${fmtS(Number(st[k] || d))}</b><button class="chip" data-a="restDef" data-k="${k}" data-v="15">+15</button></div>`).join('')}<div class="sub">記組時按 −15／+15，會另外記住那個動作自己的休息時間</div>
   <div class="row" style="margin-top:10px;gap:6px"><span class="sp">時間到自動開始下一組<div class="sub">最後倒數 3、2、1，倒數完計時器自己收掉</div></span>${['是','否'].map(x => `<button class="chip ${(st['休息自動開始'] || '是') === x ? 'on' : ''}" data-a="set" data-k="休息自動開始" data-v="${x}">${x === '是' ? '開' : '關'}</button>`).join('')}</div></div>
-  <div class="card"><h2>字體大小</h2><div class="row" style="gap:6px;flex-wrap:wrap">${字級.map(([n, v]) => `<button class="chip ${Number(ls.get('tl_fs', 1.15)) === v ? 'on' : ''}" style="flex:1;min-height:42px" data-a="fontSz" data-v="${v}">${n}</button>`).join('')}</div><div class="sub" style="margin-top:6px">iPhone 會再跟著手機「設定 → 顯示與亮度 → 文字大小」放大縮小；每台裝置分開記</div></div>
+  <div class="card"><h2>自動結算</h2><div class="row" style="margin:6px 0"><span class="sp">多久沒有新紀錄就結算</span><button class="chip" data-a="autoMin" data-v="-5">−5</button><b style="width:60px;text-align:center">${Number(st['自動結算分鐘'] || 20)} 分</b><button class="chip" data-a="autoMin" data-v="5">+5</button></div><div class="sub">打開跑步記錄頁之後、還沒存之前不會自動結算；結算後再加組會接著算</div></div>
+  <div class="card"><h2>次數範圍</h2><div class="sub">進步階梯用：做到上限就建議加重</div>${[['大動作次數','6-10',['5-8','6-10','8-12']],['小動作次數','10-15',['8-12','10-15','12-20']]].map(([k, d, opts]) => `<div class="row" style="margin-top:6px"><span style="width:52px">${k.slice(0, 3)}</span><div class="chips">${opts.map(v => `<button class="chip ${(st[k] || d) === v ? 'on' : ''}" data-a="set" data-k="${k}" data-v="${v}">${v.replace('-', '～')} 下</button>`).join('')}</div></div>`).join('')}</div>
+  </details>
+  <details class="sgrp" data-g="人物"${sOpen('人物')}><summary>人物</summary>
   <div class="card"><h2>人物皮膚</h2><div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap">${Object.keys(FIG_SKINS).map(n => `<button class="chip" style="flex:1 1 28%;min-height:40px" data-a="skin" data-v="${n}"${(st['人物皮膚'] || '基礎') === n ? ' data-on="1"' : ''}>${n}</button>`).join('')}</div><div class="row" style="margin-top:10px;gap:6px"><span class="sp">記組時部位圖跟著做動作<div class="sub">彎舉、推、蹲、硬舉…照動作名稱自動配</div></span>${['是','否'].map(x => `<button class="chip ${(st['動作示範'] || '是') === x ? 'on' : ''}" data-a="set" data-k="動作示範" data-v="${x}">${x === '是' ? '開' : '關'}</button>`).join('')}</div></div>
   <div class="card"><h2>人物成長強度</h2>
     <div class="sub">重訓</div><div class="row" style="gap:6px;margin:4px 0 10px;flex-wrap:wrap">${[[0.5,'0.5×'],[0.75,'0.75×'],[1,'標準'],[1.5,'1.5×'],[2,'2×']].map(([v, n]) => `<button class="chip" style="flex:1;min-height:40px" data-a="grow" data-k="人物成長倍率" data-v="${v}">${n}</button>`).join('').replace(`data-v="${Number(st['人物成長倍率'] || 1)}"`, `data-v="${Number(st['人物成長倍率'] || 1)}" data-on="1"`)}</div>
     <div class="sub">跑步</div><div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap">${[[0,'不影響'],[0.5,'0.5×'],[1,'標準'],[2,'2×']].map(([v, n]) => `<button class="chip" style="flex:1;min-height:40px" data-a="grow" data-k="跑步成長倍率" data-v="${v}">${n}</button>`).join('').replace(`data-v="${Number(st['跑步成長倍率'] ?? 1)}"`, `data-v="${Number(st['跑步成長倍率'] ?? 1)}" data-on="1"`)}</div>
     <div class="sub" style="margin-top:8px">覺得人物長太快就調低、太慢就調高；改了會重新計算，以前的紀錄也照新的強度算。標準：重訓每組硬組算 1 份，跑步約每 10 公里讓股四頭、小腿各長 1 份</div></div>
-  <div class="card"><h2>自動結算</h2><div class="row" style="margin:6px 0"><span class="sp">多久沒有新紀錄就結算</span><button class="chip" data-a="autoMin" data-v="-5">−5</button><b style="width:60px;text-align:center">${Number(st['自動結算分鐘'] || 20)} 分</b><button class="chip" data-a="autoMin" data-v="5">+5</button></div><div class="sub">打開跑步記錄頁之後、還沒存之前不會自動結算；結算後再加組會接著算</div></div>
-  <div class="card"><h2>次數範圍</h2><div class="sub">進步階梯用：做到上限就建議加重</div>${[['大動作次數','6-10',['5-8','6-10','8-12']],['小動作次數','10-15',['8-12','10-15','12-20']]].map(([k, d, opts]) => `<div class="row" style="margin-top:6px"><span style="width:52px">${k.slice(0, 3)}</span><div class="chips">${opts.map(v => `<button class="chip ${(st[k] || d) === v ? 'on' : ''}" data-a="set" data-k="${k}" data-v="${v}">${v.replace('-', '～')} 下</button>`).join('')}</div></div>`).join('')}</div>
   <div class="card"><h2>人物</h2><div class="sub">InBody 進來時，上次量測後多長出來的部分保留多少（真的有長的部位全部保留）</div><div class="chips" style="margin-top:6px">${['0.3','0.5','0.7'].map(v => `<button class="chip ${(st['人物保留比例'] || '0.5') === v ? 'on' : ''}" data-a="set" data-k="人物保留比例" data-v="${v}">${Number(v) * 100}%</button>`).join('')}</div>
   <div class="sub" style="margin-top:8px">起始肌肉量（從 ${(st['人物起算日'] || today()).replace(/-/g, '/')} 起算成長）</div><div class="chips" style="margin-top:6px">${[['0.15','偏瘦'],['0.3','一般'],['0.45','有底子']].map(([v, n]) => `<button class="chip ${(st['人物底子'] || '0.3') === v ? 'on' : ''}" data-a="set" data-k="人物底子" data-v="${v}">${n}</button>`).join('')}</div></div>
+  </details>
+  <details class="sgrp" data-g="顯示"${sOpen('顯示')}><summary>顯示</summary>
+  <div class="card"><h2>名稱</h2><input class="txt" id="nm" value="${esc(st['名稱'] || '訓練記錄')}"><button class="btn sm" data-a="saveName" style="margin-top:8px">儲存名稱</button></div>
+  <div class="card"><h2>介面風格</h2><div class="uipick">${介面風格.map(([n, d, c]) => `<button class="${(ls.get('tl_ui', '') || '原本') === n ? 'on' : ''}" data-a="uiSet" data-v="${n}"><div class="sw">${c.map(x => `<i style="background:${x}"></i>`).join('')}</div><b>${n}</b><div class="sub">${d}</div></button>`).join('')}</div><div class="sub" style="margin-top:6px">淺色、深色都會跟著手機；每台裝置分開記</div></div>
+  <div class="card"><h2>字體大小</h2><div class="row" style="gap:6px;flex-wrap:wrap">${字級.map(([n, v]) => `<button class="chip ${Number(ls.get('tl_fs', 1.15)) === v ? 'on' : ''}" style="flex:1;min-height:42px" data-a="fontSz" data-v="${v}">${n}</button>`).join('')}</div><div class="sub" style="margin-top:6px">iPhone 會再跟著手機「設定 → 顯示與亮度 → 文字大小」放大縮小；每台裝置分開記</div></div>
+  </details>
+  <details class="sgrp" data-g="資料"${sOpen('資料')}><summary>資料・秒開版・給別人用</summary>
   ${speedCard()}${pwaCard()}
   <button class="btn" data-a="reload">重新讀取資料</button>
-  <div class="sub" style="margin:10px 2px">給別人用：在試算表的 Apps Script 執行「建立空白範本」，會複製一份只留動作清單的新試算表。</div>`;
+  <div class="sub" style="margin:10px 2px">給別人用：在試算表的 Apps Script 執行「建立空白範本」，會複製一份只留動作清單的新試算表。</div></details>`;
 }
 
 /* ───── 秒開版（PWA） ───── */
@@ -2857,15 +2925,27 @@ document.addEventListener('click', ev => {
     case 'rir': { const n = Number(v); c.rir = c.rir === n ? null : n; render(); break; }
     case 'warm': c.warm = !c.warm; render(); break;
     case 'qual': c.q = c.q === v ? '' : v; render(); break;
-    case 'bodyForm': S._bodyForm = !S._bodyForm; render(); break;
+    case 'bodyForm': S._bodyForm = !S._bodyForm; S._bodyEdit = null; render(); break;
+    case 'bodyEdit': S._bodyEdit = S._bodyEdit === Number(v) ? null : Number(v); S._bodyForm = false; S.delArm = null; render(); break;
+    case 'bodyCancel': S._bodyEdit = null; S.delArm = null; render(); break;
+    case 'bodyDel': { if (S.delArm !== 'body') { S.delArm = 'body'; render(); break; }
+      const old = S.body[S._bodyEdit]; S.body.splice(S._bodyEdit, 1); S._bodyEdit = null; S.delArm = null;
+      sendQ('api_editBody', [JSON.stringify({ match:{ date:old.date, time:old.time || '' }, data:null })]); toast('已刪除'); F3.applyData(true); render(); break; }
+    case 'testEdit': S._testEdit = S._testEdit === Number(v) ? null : Number(v); S._testForm = S._testEdit != null; S.delArm = null; render(); break;
+    case 'testDel': { if (S.delArm !== 'test') { S.delArm = 'test'; render(); break; }
+      const old = S.tests[S._testEdit]; S.tests.splice(S._testEdit, 1); S._testEdit = null; S._testForm = false; S.delArm = null;
+      sendQ('api_editTest', [JSON.stringify({ match:{ name:old.name, start:old.start }, data:null })]); toast('已刪除'); render(); break; }
     case 'saveBody': {
       const g = k => { const el = $('bf_' + k); return el && el.value !== '' ? el.value : null; };
       const o = { date:g('date'), time:g('time') || '', how:'InBody' };
       ['weight','smm','pbf','la','ra','trunk','ll','rl','fat','ffm'].forEach(k => { const v = g(k); o[k] = v == null ? null : Number(v); });
       if (!o.date) return toast('請填日期');
       if (o.weight == null && o.smm == null) return toast('至少填體重或骨骼肌');
-      S.body.push(o); S.body.sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : 0); S._bodyForm = false;
-      sendQ('api_saveBody', [JSON.stringify(o)]); toast('已儲存，人物會在之後 10 天慢慢校正');
+      if (S._bodyEdit != null) {   // 修改：試算表用原本的日期＋時間找那一列
+        const old = S.body[S._bodyEdit]; o.how = old.how || 'InBody'; o.vf = old.vf; o.note = old.note; S.body[S._bodyEdit] = o;
+        sendQ('api_editBody', [JSON.stringify({ match:{ date:old.date, time:old.time || '' }, data:o })]); toast('已修改');
+      } else { S.body.push(o); sendQ('api_saveBody', [JSON.stringify(o)]); toast('已儲存，人物會在之後 10 天慢慢校正'); }
+      S.body.sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : 0); S._bodyForm = false; S._bodyEdit = null; F3.applyData(true);
       render(); break;
     }
     case 'calT': c.cal = !c.cal; render(); break;
@@ -2894,6 +2974,12 @@ document.addEventListener('click', ev => {
     case 'side': c.side = v === '單手' ? '單手' : ''; render(); break;
     case 'ssAdd': if (!S.cur) break; S.pickSS = true; S.changing = false; S.kp = null; S.screen = 'pick'; render(); window.scrollTo(0, 0); break;
     case 'ssTab': ssSwitch(Number(v)); render(); break;
+    case 'obName': { const n = ($('obName').value || '').trim(); if (n) { S.settings['名稱'] = n; sendQ('api_saveSetting', ['名稱', n], '名稱'); toast('名稱已儲存'); render(); } break; }
+    case 'obDone': { const n = $('obName') && $('obName').value.trim(); if (n && n !== S.settings['名稱']) { S.settings['名稱'] = n; sendQ('api_saveSetting', ['名稱', n], '名稱'); }
+      ['人物底子', '還能做選項', '每週訓練天數'].forEach(k => { if (S.settings[k] == null) { const d = { 人物底子:'0.3', 還能做選項:'5級', 每週訓練天數:'4' }[k]; S.settings[k] = d; sendQ('api_saveSetting', [k, d], k); } });
+      if (!S.settings['人物起算日']) { S.settings['人物起算日'] = today(); sendQ('api_saveSetting', ['人物起算日', today()], '人物起算日'); }
+      S.settings['引導完成'] = '是'; sendQ('api_saveSetting', ['引導完成', '是'], '引導完成'); render(); break; }
+    case 'pickJump': { const el = $('pg_' + v); if (el) window.scrollTo({ top:el.getBoundingClientRect().top + window.scrollY - 64, behavior:'smooth' }); break; }
     case 'ssKp': { ssSwitch(Number(k)); const c2 = S.cur; c2.eqOpen = false; S.kp = { field:v, val:String(v === 'w' ? (c2.w == null ? '' : fmtW(c2.w)) : (c2.r == null ? '' : c2.r)), fresh:true }; render(); break; }
     case 'ssSave': ssSwitch(Number(v)); if (askRir()) { S.rirAsk = true; render(); } else save(); break;
     case 'split': if (!c.split) { c._r = c.r; c.split = true; c.segs = []; c.r = null; } else { c.split = false; c.r = c.segs && c.segs.length ? c.segs.reduce((a, b) => a + b, 0) : c._r; c.segs = []; } render(); break;
@@ -2922,12 +3008,13 @@ document.addEventListener('click', ev => {
       sendQ('api_saveExercise', [JSON.stringify(Object.assign({}, e, { rest:'' }))], e.name); toast('已新增');
       if (S.pickFor) pickFor(f.name); else openEx(f.name); break;
     }
-    case 'newTest': S._testForm = !S._testForm; render(); break;
+    case 'newTest': S._testForm = !S._testForm; S._testEdit = null; render(); break;
     case 'saveTest': {
       const o = { name:$('tn').value.trim(), start:$('ts').value, end:$('te').value, change:$('tc').value.trim(), metric:$('tm2').value };
       if (!o.name || !o.start || !o.end) return toast('請填名稱和日期');
-      S.tests.push(o); S._testForm = false;
-      sendQ('api_saveTest', [JSON.stringify(o)]); toast('已儲存');
+      if (S._testEdit != null) { const old = S.tests[S._testEdit]; S.tests[S._testEdit] = o; sendQ('api_editTest', [JSON.stringify({ match:{ name:old.name, start:old.start }, data:o })]); toast('已修改'); }
+      else { S.tests.push(o); sendQ('api_saveTest', [JSON.stringify(o)]); toast('已儲存'); }
+      S._testForm = false; S._testEdit = null;
       render(); break;
     }
   }
