@@ -252,7 +252,7 @@ const MD = (() => {
 
 /* ───── 基本資料 ───── */
 const 部位 = ['胸','背','前三角','側三角','後三角','二頭','三頭','前臂','腹','股四頭','腿後','臀','小腿'];
-const 版本 = '6.16（12/09 改組時可直接刪除）';
+const 版本 = '6.17（12/13 新皮膚：素描）';
 const 分類 = ['胸','背','肩','手臂','腿','核心','有氧'];
 const 分類色 = {'胸':'#D85A30','背':'#7F77DD','肩':'#BA7517','手臂':'#D4537E','腿':'#1D9E75','核心':'#888780','有氧':'#378ADD'};
 const 器材表 = {'插片機械':['整台','單邊'],'槓片機械':['單邊','兩邊合計'],'槓鈴':['含槓','不含槓'],'史密斯':['不含槓','含槓'],'啞鈴':['每顆','兩顆合計'],'繩索':['整台','單邊'],'自體重':['自體重','加重','輔助']};
@@ -946,6 +946,9 @@ const FIG_SKINS = {
           accentAmt:0.8, line:0.45, carve:0.6, carveW:2.2, shadow:0.55, toon:0.3, rim:0.25, outline:0.035, marble:1, metal:0 },
   青銅: { light:{ paper:0x8a5a2b, ink:0x2a1a0c, accent:0xc8923f, rim:0xf6d28a }, dark:{ paper:0x7a4f26, ink:0x1a0f06, accent:0xd9a04a, rim:0xf6d28a },
           accentAmt:0.7, line:0.55, carve:0.7, carveW:2.2, shadow:0.45, toon:0.5, rim:0.5, outline:0.04, marble:0, metal:1 },
+  // 素描：單一暖棕褐（sepia）膚色、不分色塊，肌肉靠柔和明暗、凹處陰影、肌肉溝和暗面的細排線做出立體感（參考達文西風人體素描）
+  素描: { light:{ paper:0xc8a47a, ink:0x3a2616, accent:0xa87a4e, rim:0xf6e4c4 }, dark:{ paper:0xbf9a6f, ink:0x2a1a0e, accent:0x9e7046, rim:0xf0dcb8 },
+          accentAmt:0.22, line:0, carve:0.22, carveW:4.5, shadow:0.36, toon:0, rim:0.12, outline:0.025, marble:0, metal:0.22, cavity:0.85, groove:0.6, grooveW:0.24, hatch:0.8, form:0.55, lightDir:[-0.6, 0.65, 0.45] },
 };
 const FIG3D = (() => {
   const PARTS = ['胸','背','前三角','側三角','後三角','二頭','三頭','前臂','腹','股四頭','腿後','臀','小腿'];
@@ -1203,14 +1206,14 @@ const FIG3D = (() => {
     const U = { shade:{ value:new Array(13).fill(0) }, grow:{ value:new Array(13).fill(0) }, L:{ value:new THREE.Vector3(0.45, 0.55, 0.9).normalize() },
       ink:{ value:new THREE.Color(0x1f1f1d) }, paper:{ value:new THREE.Color(0xffffff) }, outline:{ value:0.05 }, shadeAmt:{ value:0.62 },
       accent:{ value:new THREE.Color(0x1f1f1d) }, rimc:{ value:new THREE.Color(0xffffff) }, lineAmt:{ value:0.7 }, carveAmt:{ value:0.35 }, carveW:{ value:1.4 },
-      shadow:{ value:0.86 }, toon:{ value:0 }, rimAmt:{ value:0 }, marble:{ value:0 }, metal:{ value:0 }, cavity:{ value:0.35 }, groove:{ value:0.3 } };
+      shadow:{ value:0.86 }, toon:{ value:0 }, rimAmt:{ value:0 }, marble:{ value:0 }, metal:{ value:0 }, cavity:{ value:0.35 }, groove:{ value:0.3 }, hatch:{ value:0 }, form:{ value:0 }, grooveW:{ value:0.18 } };
     const head = `attribute vec4 m0,m1,m2,m3;uniform float grow[13];
       float mm(int i){return i<4?m0[i]:i<8?m1[i-4]:i<12?m2[i-8]:m3[i-12];}
       vec3 disp(){float d=0.;for(int i=0;i<13;i++)d+=grow[i]*mm(i);return position+normal*d;}`;
     const mat = new THREE.ShaderMaterial({ uniforms:U, side:THREE.DoubleSide, polygonOffset:true, polygonOffsetFactor:1, polygonOffsetUnits:1,
       vertexShader: head + `attribute vec4 df,dm;attribute float cav;varying vec4 v0,v1,v2,v3,vf,vm;varying vec3 vn,vp;varying float vc;
         void main(){vc=cav;v0=m0;v1=m1;v2=m2;v3=m3;vf=df;vm=dm;vp=position;vn=normalize(normalMatrix*normal);gl_Position=projectionMatrix*modelViewMatrix*vec4(disp(),1.);}`,
-      fragmentShader: `uniform float shade[13];uniform float groove,shadeAmt,lineAmt,carveAmt,carveW,shadow,toon,rimAmt,marble,metal,cavity;uniform vec3 L,ink,paper,accent,rimc;
+      fragmentShader: `uniform float shade[13];uniform float grooveW,form,hatch,groove,shadeAmt,lineAmt,carveAmt,carveW,shadow,toon,rimAmt,marble,metal,cavity;uniform vec3 L,ink,paper,accent,rimc;
         varying vec4 v0,v1,v2,v3,vf,vm;varying vec3 vn,vp;varying float vc;
         void main(){float m[13];m[0]=v0.x;m[1]=v0.y;m[2]=v0.z;m[3]=v0.w;m[4]=v1.x;m[5]=v1.y;m[6]=v1.z;m[7]=v1.w;m[8]=v2.x;m[9]=v2.y;m[10]=v2.z;m[11]=v2.w;m[12]=v3.x;
           float a=0.,b=0.;int k=0;for(int i=0;i<13;i++){if(m[i]>a){b=a;a=m[i];k=i;}else if(m[i]>b)b=m[i];}
@@ -1219,7 +1222,7 @@ const FIG3D = (() => {
           vec4 dl=(1.-smoothstep(vec4(0.),carveW*fwidth(vf),abs(vf)))*smoothstep(0.4,0.8,vm);
           float dec=max(max(dl.x,dl.y),max(dl.z,dl.w))*step(0.5,a);
           float sw=0.,ss=0.;for(int i=0;i<13;i++){float w=m[i]*m[i];sw+=w;ss+=w*shade[i];}float sh=sw>0.01?ss/sw:0.;sh=pow(sh,0.6)*smoothstep(0.1,0.5,a);   // 顏色：依各部位比例混合、邊緣淡出（不是一塊一塊切開）
-          float gv=(1.-smoothstep(0.,0.18,abs(d)))*step(0.3,a);   // 肌肉交界的凹溝
+          float gv=(1.-smoothstep(0.,grooveW,abs(d)))*step(0.3,a);   // 肌肉交界的凹溝
           vec3 N=normalize(vn)*(gl_FrontFacing?1.:-1.);float lam=dot(N,L);
           float soft=mix(shadow*0.8,1.0,smoothstep(-0.25,0.7,lam))*(0.93+0.07*N.y);   // 包覆光：暗面再暗一點、上亮下暗
           float hard=mix(shadow,0.93,smoothstep(-0.05,0.05,lam))+0.07*smoothstep(0.55,0.65,lam);
@@ -1227,8 +1230,14 @@ const FIG3D = (() => {
           vec3 base=mix(paper,accent,sh*shadeAmt);
           if(marble>0.){vec3 p=vp*1.3;float n=sin(p.x*2.1+sin(p.y*1.7+p.z*2.3)*1.6+sin(p.z*3.1+p.x)*0.8);
             float vein=1.-smoothstep(0.0,0.08,abs(n));base=mix(base,ink,vein*0.35*marble);}
+          tone*=mix(1.,0.45+0.55*smoothstep(-0.1,0.95,abs(N.z)),form);   // 轉離視線的邊緣變暗，圓柱、圓球的量感比較明顯
           vec3 c=base*tone*(1.-cavity*vc);
           if(metal>0.){vec3 H=normalize(L+vec3(0.,0.,1.));float sp=pow(max(dot(N,H),0.),28.);c+=rimc*sp*0.55*metal;}
+          if(hatch>0.){float dk=clamp((1.-tone*(1.-cavity*vc))*1.6,0.,1.);   // 素描排線：貼在身體上（不會跟著畫面滑），越暗越密，太遠太細就淡掉
+            float u1=dot(vp,vec3(0.7,0.7,0.2))*55.,u2=dot(vp,vec3(-0.7,0.6,0.3))*55.;float f1=fwidth(u1),f2=fwidth(u2);
+            float h1=(1.-smoothstep(0.1,0.1+1.5*f1,abs(fract(u1)-0.5)))*(1.-smoothstep(0.25,0.5,f1));
+            float h2=(1.-smoothstep(0.1,0.1+1.5*f2,abs(fract(u2)-0.5)))*(1.-smoothstep(0.25,0.5,f2));
+            c=mix(c,ink,(h1*smoothstep(0.25,0.6,dk)+h2*smoothstep(0.5,0.85,dk))*0.22*hatch);}
           float rim=smoothstep(0.62,0.9,1.-abs(N.z));c=mix(c,rimc,rim*rimAmt);
           c=mix(c,ink,max(line*lineAmt,dec*carveAmt));gl_FragColor=vec4(c,1.);}` });
     const om = new THREE.ShaderMaterial({ uniforms:U, side:THREE.BackSide,
@@ -1396,7 +1405,7 @@ const FIG3D = (() => {
       const S = FIG_SKINS[name] || FIG_SKINS['線稿']; skinName = FIG_SKINS[name] ? name : '線稿'; const C = dark ? S.dark : S.light;
       U.paper.value.set(C.paper); U.ink.value.set(C.ink); U.accent.value.set(C.accent); U.rimc.value.set(C.rim);
       U.shadeAmt.value = S.accentAmt; U.lineAmt.value = S.line; U.carveAmt.value = S.carve; U.carveW.value = S.carveW; U.shadow.value = S.shadow;
-      U.toon.value = S.toon; U.rimAmt.value = S.rim; U.outline.value = S.outline; U.marble.value = S.marble; U.metal.value = S.metal; U.cavity.value = S.cavity ?? 0.35; U.groove.value = S.groove ?? 0.3;
+      U.toon.value = S.toon; U.rimAmt.value = S.rim; U.outline.value = S.outline; U.marble.value = S.marble; U.metal.value = S.metal; U.cavity.value = S.cavity ?? 0.35; U.groove.value = S.groove ?? 0.3; U.hatch.value = S.hatch ?? 0; U.form.value = S.form ?? 0; U.grooveW.value = S.grooveW ?? 0.18; U.L.value.set(...(S.lightDir || [0.45, 0.55, 0.9])).normalize();
     }
     return { group:grp, U, setPose, tick, snap, setBase, bbox, setLevels, setSkin, get skin() { return skinName; }, PARTS };
   }
@@ -2565,7 +2574,7 @@ function vSettings() {
   <div class="card"><h2>預設目標</h2><div class="sub">沒有個別設定的動作，下一組重量建議用這個目標</div><div class="chips" style="margin-top:6px">${['0-1','1-2','2-3'].map(v => `<button class="chip ${(st['目標還能做'] || '1-2') === v ? 'on' : ''}" data-a="set" data-k="目標還能做" data-v="${v}">還能做 ${v.replace('-', '～')} 下</button>`).join('')}</div></div>
   <div class="card"><h2>預設休息時間</h2>${[['大動作休息秒', 120], ['小動作休息秒', 90]].map(([k, d]) => `<div class="row" style="margin:6px 0"><span class="sp">${k.replace('休息秒', '')}</span><button class="chip" data-a="restDef" data-k="${k}" data-v="-15">−15</button><b style="width:52px;text-align:center">${fmtS(Number(st[k] || d))}</b><button class="chip" data-a="restDef" data-k="${k}" data-v="15">+15</button></div>`).join('')}<div class="sub">記組時按 −15／+15，會另外記住那個動作自己的休息時間</div></div>
   <div class="card"><h2>字體大小</h2><div class="row" style="gap:6px;flex-wrap:wrap">${字級.map(([n, v]) => `<button class="chip ${Number(ls.get('tl_fs', 1.15)) === v ? 'on' : ''}" style="flex:1;min-height:42px" data-a="fontSz" data-v="${v}">${n}</button>`).join('')}</div><div class="sub" style="margin-top:6px">iPhone 會再跟著手機「設定 → 顯示與亮度 → 文字大小」放大縮小；每台裝置分開記</div></div>
-  <div class="card"><h2>人物皮膚</h2><div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap">${Object.keys(FIG_SKINS).map(n => `<button class="chip" style="flex:1;min-height:40px" data-a="skin" data-v="${n}"${(st['人物皮膚'] || '基礎') === n ? ' data-on="1"' : ''}>${n}</button>`).join('')}</div></div>
+  <div class="card"><h2>人物皮膚</h2><div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap">${Object.keys(FIG_SKINS).map(n => `<button class="chip" style="flex:1 1 28%;min-height:40px" data-a="skin" data-v="${n}"${(st['人物皮膚'] || '基礎') === n ? ' data-on="1"' : ''}>${n}</button>`).join('')}</div></div>
   <div class="card"><h2>人物成長強度</h2>
     <div class="sub">重訓</div><div class="row" style="gap:6px;margin:4px 0 10px;flex-wrap:wrap">${[[0.5,'0.5×'],[0.75,'0.75×'],[1,'標準'],[1.5,'1.5×'],[2,'2×']].map(([v, n]) => `<button class="chip" style="flex:1;min-height:40px" data-a="grow" data-k="人物成長倍率" data-v="${v}">${n}</button>`).join('').replace(`data-v="${Number(st['人物成長倍率'] || 1)}"`, `data-v="${Number(st['人物成長倍率'] || 1)}" data-on="1"`)}</div>
     <div class="sub">跑步</div><div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap">${[[0,'不影響'],[0.5,'0.5×'],[1,'標準'],[2,'2×']].map(([v, n]) => `<button class="chip" style="flex:1;min-height:40px" data-a="grow" data-k="跑步成長倍率" data-v="${v}">${n}</button>`).join('').replace(`data-v="${Number(st['跑步成長倍率'] ?? 1)}"`, `data-v="${Number(st['跑步成長倍率'] ?? 1)}" data-on="1"`)}</div>
