@@ -86,12 +86,14 @@ input.txt,select.txt{width:100%;font:inherit;padding:9px 10px;border:1px solid v
 @keyframes tin{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
 .tbig{font-size:calc(62px * var(--fs));font-weight:700;font-variant-numeric:tabular-nums;line-height:1.05;margin-top:4px}
 .tbox.done .tbig{color:#E07B24}
+.tbig.cd{color:var(--acc);font-size:calc(96px * var(--fs));animation:cdpop .9s ease-out}#tm.cd{color:var(--acc)}@keyframes cdpop{0%{transform:scale(1.4);opacity:.3}30%{transform:scale(1);opacity:1}}
 .tpb{height:6px;border-radius:3px;background:var(--chip);overflow:hidden;margin:8px 0 10px}.tpb i{display:block;height:100%;width:0;background:var(--pri)}.tbox.done .tpb i{background:#E07B24}
 .tbox .hint{text-align:left}
 .rirgrid .kpk.on{background:var(--pri);color:var(--onpri)}.kpk.unsure.on{background:var(--accbg);color:var(--acc);border-color:var(--acc)}
 .rirgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(56px,1fr));gap:8px;margin-top:8px}.rirgrid .kpk{font-size:calc(22px * var(--fs))}
 .btn.fin{background:var(--ok);color:var(--card);border-color:transparent;font-weight:700;height:56px;font-size:calc(17px * var(--fs))}
 .btn.fin.stick{position:sticky;bottom:calc(72px + env(safe-area-inset-bottom));box-shadow:0 4px 16px rgba(0,0,0,.25);margin-top:12px;z-index:5}
+.sson{border:2px solid var(--acc)}.sstag{font-size:calc(12px * var(--fs));color:var(--acc);font-weight:600;margin-bottom:4px}.ssmini .ssab{display:inline-flex;width:26px;height:26px;border-radius:50%;background:var(--accbg);color:var(--acc);align-items:center;justify-content:center;margin-right:8px}
 .sstabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.sstabs button{border:2px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:8px;text-align:left;font-size:calc(14px * var(--fs))}.sstabs button.on{border-color:var(--acc);background:var(--accbg);color:var(--acc)}
 .mini{font-size:calc(11px * var(--fs));padding:1px 5px;border-radius:5px;background:var(--chip);color:var(--tx2);margin-left:4px}
 .f3slot{height:340px;position:relative;touch-action:none}.f3slot.focus{height:210px;border:1px solid var(--bd);border-radius:10px;overflow:hidden;margin-top:8px}.f3slot canvas{width:100%;height:100%;display:block;cursor:grab}
@@ -246,7 +248,7 @@ const MD = (() => {
 
 /* ───── 基本資料 ───── */
 const 部位 = ['胸','背','前三角','側三角','後三角','二頭','三頭','前臂','腹','股四頭','腿後','臀','小腿'];
-const 版本 = '6.17（12/13 新皮膚：素描）';
+const 版本 = '6.18（12/13 分段組、超級組同頁、自動倒數）';
 const 分類 = ['胸','背','肩','手臂','腿','核心','有氧'];
 const 分類色 = {'胸':'#D85A30','背':'#7F77DD','肩':'#BA7517','手臂':'#D4537E','腿':'#1D9E75','核心':'#888780','有氧':'#378ADD'};
 const 器材表 = {'插片機械':['整台','單邊'],'槓片機械':['單邊','兩邊合計'],'槓鈴':['含槓','不含槓'],'史密斯':['不含槓','含槓'],'啞鈴':['每顆','兩顆合計'],'繩索':['整台','單邊'],'自體重':['自體重','加重','輔助']};
@@ -279,6 +281,8 @@ function e1(w, r, rir, eq, alg) {
   const n = r + (rir == null ? 0 : rir);
   return n > 15 ? null : r1(w * 合計倍(alg) * (1 + n / 30));
 }
+// 分段的組：推估極限只看第一段（做到力竭＝還能做 0），不然總次數會讓推估極限灌水
+function segE1(l) { const sg = segOf(l); if (sg && sg.length > 1 && l.type === '正式') l.e1 = e1(l.w, sg[0], 0, l.eq, l.alg); return l; }
 const e1Unit = alg => alg === '每顆' ? '（兩顆合計）' : '';
 function hardOf(type, rir, est) { if (type !== '正式') return '否'; const v = rir != null ? rir : est; return v == null ? '可能' : v <= th() ? '是' : '否'; }
 // 忘記填「還能做」：用這個動作最近 8 週的推估極限，回推這個重量最多能做幾下
@@ -309,7 +313,7 @@ function stepOf(eq, name) {
 function key(l) { return l.ex + '|' + l.eq + '|' + l.alg; }
 
 /* ───── 資料載入 ───── */
-function fromRow(r) { return { id:r[0], date:r[1], time:r[2], ex:r[3], eq:r[4], alg:r[5], idx:r[6], type:r[7], w:r[8], r:r[9], rir:r[10], cal:r[11], e1:r[12] && 合計倍(r[5]) > 1 ? r1(r[12] * 合計倍(r[5])) : r[12], hard:r[13], note:r[14], rest:r[15] == null ? null : r[15], q:r[16] || '', est:r[17] == null ? null : r[17], side:r[18] || '' }; }
+function fromRow(r) { return segE1({ id:r[0], date:r[1], time:r[2], ex:r[3], eq:r[4], alg:r[5], idx:r[6], type:r[7], w:r[8], r:r[9], rir:r[10], cal:r[11], e1:r[12] && 合計倍(r[5]) > 1 ? r1(r[12] * 合計倍(r[5])) : r[12], hard:r[13], note:r[14], rest:r[15] == null ? null : r[15], q:r[16] || '', est:r[17] == null ? null : r[17], side:r[18] || '' }); }
 const toRow = l => [l.id, l.date, l.time, l.ex, l.eq, l.alg, l.idx, l.type, l.w, l.r, l.rir, l.cal, l.e1 && 合計倍(l.alg) > 1 ? r1(l.e1 / 合計倍(l.alg)) : l.e1, l.hard, l.note, l.rest, l.q, l.est, l.side];
 // 手機上的快取（tl_cache）跟著畫面更新，下次開 App（尤其秒開版沒網路時）看到的就是最新的，不會少了剛記的組
 let _cT = null;
@@ -517,7 +521,9 @@ const hrOf = l => { const m = /心率\s*(\d+)/.exec(l.note || ''); return m ? Nu
 function cardioLine(l) { const p = fmtPace(l.w, l.r), hr = hrOf(l); return `${l.w != null ? fmtW(l.w) + ' km・' : ''}${fmtDur(l.r)}${p ? `・${p}/km` : ''}${hr ? `・心率 ${hr}` : ''}`; }
 // 那筆紀錄開始的時間（跑步是存檔時間往前推跑的時間）
 function logStartT(l) { if (l.type !== '有氧' || !l.r) return l.time; const [h, m] = l.time.split(':').map(Number), x = Math.max(0, h * 60 + m - Math.round(l.r / 60)); return pad(Math.floor(x / 60)) + ':' + pad(x % 60); }
-function setLine(l) { if (l.type === '有氧') return cardioLine(l); return (l.w != null ? `${fmtW(l.w)}×${l.r}` : `${l.r} 下`) + (l.side === '單手' ? '（單手）' : ''); }
+// 一組分段（力竭後休息幾秒再做，例 5+2+1）：次數存總和，備註寫「分段:5+2+1」
+function segOf(l) { const m = /分段:([\d+]+)/.exec((l && l.note) || ''); return m ? m[1].split('+').map(Number) : null; }
+function setLine(l) { if (l.type === '有氧') return cardioLine(l); const sg = segOf(l), rr = sg ? sg.join('+') : l.r; return (l.w != null ? `${fmtW(l.w)}×${rr}` : `${rr} 下`) + (l.side === '單手' ? '（單手）' : ''); }
 function lastSession(name, before) {
   const L = S.logs.filter(l => l.ex === name && l.date < before);
   if (!L.length) return null;
@@ -551,7 +557,7 @@ function perfOf(date, L) {
     const sc = bw ? l.r + (l.rir || 0) : (l.w || 0) * (1 + (l.r + (l.rir || 0)) / 30);
     if (!top || sc > top.sc || (sc === top.sc && (l.w || 0) > (top.w || 0))) top = { w:l.w, r:l.r, rir:l.rir, sc };
   });
-  const rs = L.map(l => l.rest).filter(x => x != null && x >= 20 && x <= 600);
+  const rs = L.filter(l => l.idx > 1).map(l => l.rest).filter(x => x != null && x >= 20 && x <= 600);
   return { date, L, ok, bw, top, hardN:L.filter(l => l.hard === '是' || l.hard === '可能').length,
     rest:rs.length >= 2 ? rs.reduce((a, b) => a + b, 0) / rs.length : null, deep:L.some(l => l.q === '更深更慢'), cheat:L.some(l => l.q === '借力') };
 }
@@ -2026,6 +2032,15 @@ function restStop(silent) {
 }
 function sessClock() { const st = startOf(DAY()); return DAY() === today() && st && !(sessionOf(DAY()) || {}).end ? `<div class="sessclock">本次 <b id="sessclk">${mins(st, hm())}</b> 分鐘</div>` : ''; }
 
+// 超級組：另一個動作也放在同一頁（精簡卡片），直接點重量／次數或確定就記那個動作，不用切換
+function ssMini(i) {
+  const x = S.ss.cur[i], t = DAY(), sets = S.logs.filter(l => l.ex === x.ex && l.date === t), noW = x.alg === '自體重', n = sets.filter(l => (l.note || '').includes(S.ss.id)).length;
+  return `<div class="card ssmini" style="margin-top:8px"><button class="row" data-a="ssTab" data-v="${i}" style="width:100%;background:none;border:none;padding:0;color:var(--tx);text-align:left"><b class="ssab">${'AB'[i]}</b><span class="sp" style="font-weight:600;font-size:calc(16px * var(--fs))">${esc(x.ex)}</span><span class="sub">超級組 ${n} 組 ▾</span></button>
+  ${sets.length ? `<div class="sub" style="margin-top:4px">今天：${sets.map(setLine).join(' · ')}</div>` : ''}
+  <div class="row" style="gap:8px;margin-top:8px"><button class="box tapbox sp" style="padding:8px" data-a="ssKp" data-k="${i}" data-v="w" ${noW ? 'disabled style="opacity:.4"' : ''}><div class="bignum" style="font-size:calc(24px * var(--fs))">${noW ? '—' : (x.w == null ? '0' : fmtW(x.w))}</div><div class="sub">${noW ? '自體重' : 單位字[x.alg] || 'kg'}</div></button>
+  <button class="box tapbox sp" style="padding:8px" data-a="ssKp" data-k="${i}" data-v="r"><div class="bignum" style="font-size:calc(24px * var(--fs))">${x.r == null ? '0' : x.r}</div><div class="sub">下</div></button>
+  <button class="btn pri" style="width:96px;height:64px" data-a="ssSave" data-v="${i}">確定（${'AB'[i]}）</button></div></div>`;
+}
 function vSet() {
   if (isCardio(S.cur.ex)) return vCardio();
   const c = S.cur, t = DAY();
@@ -2034,8 +2049,8 @@ function vSet() {
   const algs = 器材表[c.eq] || ['自體重'];
   const noW = c.alg === '自體重';
   let h = restBar() + `<div class="row"><button class="btn sm" data-a="go" data-v="day">‹ ${t === today() ? '今天' : t.slice(5).replace('-', '/')}</button><span class="sp"></span>${sessClock()}</div>`;
-  if (S.ss) h += `<div class="sstabs">${S.ss.cur.map((x, i) => { const cx = i === S.ss.turn ? c : x; const n = S.logs.filter(l => l.ex === cx.ex && l.date === t && (l.note || '').includes(S.ss.id)).length; return `<button class="${i === S.ss.turn ? 'on' : ''}" data-a="ssTab" data-v="${i}"><b>${'AB'[i]}</b>　${esc(cx.ex)}<div class="sub">超級組 ${n} 組</div></button>`; }).join('')}</div>`;
-  h += `<div class="card" style="margin-top:8px">
+  if (S.ss && S.ss.turn === 1) h += ssMini(0);
+  h += `<div class="card${S.ss ? ' sson' : ''}" style="margin-top:8px">${S.ss ? `<div class="sstag">${'AB'[S.ss.turn]}・現在做這個</div>` : ''}
   <div class="row" style="align-items:flex-start"><button class="sp" data-a="change" style="background:none;border:none;text-align:left;padding:0"><span style="font-size:calc(19px * var(--fs));font-weight:600">${esc(c.ex)}</span><span class="sub" style="display:block">點這裡換動作</span></button>${c.eqOpen ? `<button class="chip" data-a="eqClose">收起 ▴</button>` : `<button class="chip" data-a="eqOpen">${c.eq}・${c.alg}${c.eq === '啞鈴' ? '・' + (c.side || '雙手') : ''} ▾</button>`}</div>`;
   if (c.eqOpen) h += `<div class="chips">${Object.keys(器材表).map(q => `<button class="chip ${q === c.eq ? 'on' : ''}" data-a="eq" data-v="${q}">${q}</button>`).join('')}</div>
   <div class="chips" style="margin-top:6px">${algs.map(a => `<button class="chip ${a === c.alg ? 'on' : ''}" data-a="alg" data-v="${a}">${a}</button>`).join('')}</div>`;
@@ -2057,18 +2072,20 @@ function vSet() {
   if (S.calAsk) h += `<div class="hint warn">校準：實際又多做了幾下？<div class="chips" style="margin-top:6px">${[0,1,2,3,4,5,6].map(n => `<button class="chip bigc" data-a="calAns" data-v="${n}">${n === 6 ? '6+' : n}</button>`).join('')}</div></div>`;
   h += `<div class="grid2" style="margin-top:12px">
     <button class="box tapbox" data-a="kp" data-v="w" ${noW ? 'disabled style="opacity:.4"' : ''}><div class="bignum">${noW ? '—' : (c.w == null ? '0' : fmtW(c.w))}</div><div class="sub">${noW ? '自體重' : 單位字[c.alg] || 'kg'}</div>${c.alg === '每顆' && c.w ? `<div class="sub" style="font-size:calc(12px * var(--fs))">合計 ${fmtW(c.w * 2)} kg</div>` : ''}</button>
-    <button class="box tapbox" data-a="kp" data-v="r"><div class="bignum">${c.r == null ? '0' : c.r}</div><div class="sub">下</div></button>
+    ${c.split ? `<button class="box tapbox" data-a="kp" data-v="seg"><div class="bignum" style="${(c.segs || []).length > 2 ? 'font-size:calc(26px * var(--fs))' : ''}">${(c.segs || []).length ? c.segs.join('+') : '0'}</div><div class="sub">下・分段共 ${c.r || 0} 下</div></button>` : `<button class="box tapbox" data-a="kp" data-v="r"><div class="bignum">${c.r == null ? '0' : c.r}</div><div class="sub">下</div></button>`}
   </div>
+  ${c.split ? `<div class="row" style="gap:8px;margin-top:8px"><button class="chip bigc sp" data-a="kp" data-v="seg">＋ ${(c.segs || []).length ? '再一段' : '第一段'}</button>${(c.segs || []).length ? `<button class="chip bigc" data-a="segUndo">⌫ 上一段</button>` : ''}</div><div class="sub" style="margin-top:4px">力竭後休息幾秒再做：每段分開打，算成同一組（例 5+2+1）</div>` : ''}
   ${S.edit ? `<div class="sub" style="margin-top:12px">還能做</div>
   <div class="row" style="margin-top:4px;gap:6px">${rirOpts().map(o => `<button class="chip bigc ${c.rir === o[1] ? 'on' : ''}" style="flex:1" data-a="rir" data-v="${o[1]}">${o[0]}</button>`).join('')}</div>
   <div class="row" style="margin-top:8px;gap:6px"><span class="sub" style="white-space:nowrap">動作品質</span>${qualBtns(c)}</div>` : ''}
   <div class="row" style="margin-top:10px;gap:8px">
-    <button class="chip bigc ${c.warm ? 'on' : ''}" style="width:84px" data-a="warm">暖身</button>
+    <button class="chip bigc ${c.warm ? 'on' : ''}" style="width:72px" data-a="warm">暖身</button>
+    ${S.edit && !c.split ? '' : `<button class="chip bigc ${c.split ? 'on' : ''}" style="width:72px" data-a="split">分段</button>`}
     ${calOn() ? `<button class="chip bigc ${c.cal ? 'on' : ''}" style="width:84px" data-a="calT">校準</button>` : ''}
     <button class="btn pri sp" style="height:56px;font-size:calc(17px * var(--fs))" data-a="save">${S.edit ? '確定修改' : S.ss ? `確定（${'AB'[S.ss.turn]}）` : '確定'}</button>
   </div>
   ${S.edit ? `<div class="row" style="margin-top:8px;gap:8px"><button class="chip bigc sp" data-a="cancelEdit">取消修改</button><button class="chip bigc sp" data-a="del" style="color:#D33F3F${S.delArm ? ';background:#D33F3F;color:#fff' : ''}">${S.delArm ? '再按一次確定刪除' : '刪除這組'}</button></div>` : ''}
-  </div>
+  </div>${S.ss && S.ss.turn === 0 ? ssMini(1) : ''}
   ${S.edit ? '' : S.ss ? `<button class="btn" data-a="ssEnd" style="margin-top:8px">結束超級組</button>` : (() => { const p = planSSPartner(c.ex); return (p ? `<button class="btn" data-a="ssPlan" style="margin-top:8px">＋ 和「${esc(p.ex)}」輪流做（範本超級組 ${p.ss}）</button>` : '') + `<button class="btn" data-a="ssAdd" style="margin-top:8px">＋ 加超級組（和另一個動作輪流做）</button>`; })()}
   <div id="pend" class="pend"></div>${S.kp ? vKeypad() : ''}${S.rirAsk ? rirSheet() : ''}${S.confirmDel ? delModal() : ''}`;
   return h;
@@ -2136,7 +2153,7 @@ function deleteSet(id) {
 function vKeypad() {
   const k = S.kp, isW = k.field === 'w' || k.field === 'km';
   const keys = ['1','2','3','4','5','6','7','8','9', isW ? '.' : '', '0', '⌫'];
-  const lab = { km:'距離（公里）', min:'時間（分）', sec:'時間（秒）', hr:'平均心率' }[k.field];
+  const lab = { seg:'這一段做了幾下', km:'距離（公里）', min:'時間（分）', sec:'時間（秒）', hr:'平均心率' }[k.field];
   return `<div class="kpov"><div class="kp">
   <div class="sub">${lab || (isW ? '重量（' + (單位字[S.cur.alg] || 'kg') + '）' : '次數')}</div>
   <div class="kpval">${esc(k.val === '' ? '0' : k.val)}</div>
@@ -2157,7 +2174,8 @@ function save() {
   if (!noW && (c.w == null || isNaN(c.w))) return toast('請填重量');
   const w = noW ? null : c.w;
   // 數字比上次高太多，先確認
-  const k = c.ex + '|' + c.eq + '|' + c.alg, pb = bestBefore(k, t), ne = e1(w, c.r, c.rir, c.eq, c.alg);
+  const sgs = c.split && c.segs && c.segs.length > 1 ? c.segs : null, segNote = sgs ? '分段:' + sgs.join('+') : '';
+  const k = c.ex + '|' + c.eq + '|' + c.alg, pb = bestBefore(k, t), ne = sgs ? e1(w, sgs[0], 0, c.eq, c.alg) : e1(w, c.r, c.rir, c.eq, c.alg);
   if (!S._confirmBig && pb && ne && ne > pb * 1.4) { S._confirmBig = true; S.hints = [['warn', `推估極限 ${ne} 比你的紀錄 ${pb} 高很多，數字沒打錯的話再按一次確定。`]]; return render(); }
   S._confirmBig = false;
   const type = c.warm ? '暖身' : '正式';
@@ -2167,21 +2185,23 @@ function save() {
   let s;
   if (S.edit) {
     const old = S.logs.find(l => l.id === S.edit);
-    s = { id:old.id, date:old.date, time:old.time, session:old.date, ex:c.ex, eq:c.eq, alg:c.alg, idx:old.idx, type, w, r:c.r, rir:c.rir, cal:old.cal, note:old.note || '', created:nowStamp(), rest:old.rest, q:c.q, est, side };
+    s = { id:old.id, date:old.date, time:old.time, session:old.date, ex:c.ex, eq:c.eq, alg:c.alg, idx:old.idx, type, w, r:c.r, rir:c.rir, cal:old.cal, note:[(old.note || '').replace(/\s*分段:[\d+]+/, '').trim(), segNote].filter(Boolean).join(' '), created:nowStamp(), rest:old.rest, q:c.q, est, side };
   } else {
     const n = S.logs.filter(l => l.ex === c.ex && l.date === t).length;
     const now = Date.now(), ls0 = ls.get('tl_last', null), re = ls.get('tl_restEnd', null);
     let rest = null;
     if (isToday && ls0 && ls0.date === t) {
       // 休息＝上一組按確定 → 點計時器開始下一組；沒點的話用到這次按確定的時間
-      const end = re && re.date === t && re.t > ls0.t ? re.t : now;
-      if (end - ls0.t <= 900000) rest = Math.round((end - ls0.t) / 1000);
+      // 換動作（不是超級組）：從上一個動作最後一組一路算到這組，換槓片、喝水的時間都算進去（最多 30 分）
+      const sw = ls0.ex && ls0.ex !== c.ex && !S.ss;
+      const end = !sw && re && re.date === t && re.t > ls0.t ? re.t : now;
+      if (end - ls0.t <= (sw ? 1800000 : 900000)) rest = Math.round((end - ls0.t) / 1000);
       if (rest != null && rest < 15) rest = null;          // 連續補記：不算休息，也不做休息評價
     }
-    if (isToday) { ls.set('tl_last', { t:now, date:t }); ls.set('tl_restEnd', null); }
+    if (isToday) { ls.set('tl_last', { t:now, date:t, ex:c.ex }); ls.set('tl_restEnd', null); }
     let tm = hm();
     if (!isToday) { const ts = dayLogs(t).map(l => l.time).sort(); const lt = ts.length ? ts[ts.length - 1] : (startOf(t) || '12:00'); const [hh, mm] = lt.split(':').map(Number), x = Math.min(23 * 60 + 59, hh * 60 + mm + (ts.length ? 2 : 0)); tm = pad(Math.floor(x / 60)) + ':' + pad(x % 60); }
-    s = { id:uid(), date:t, time:tm, session:t, ex:c.ex, eq:c.eq, alg:c.alg, idx:n + 1, type, w, r:c.r, rir:c.rir, cal:null, note:S.ss ? '超級組:' + S.ss.id : '', created:nowStamp(), rest, q:c.q, est, side };
+    s = { id:uid(), date:t, time:tm, session:t, ex:c.ex, eq:c.eq, alg:c.alg, idx:n + 1, type, w, r:c.r, rir:c.rir, cal:null, note:[S.ss ? '超級組:' + S.ss.id : '', segNote].filter(Boolean).join(' '), created:nowStamp(), rest, q:c.q, est, side };
     // 自動結算之後又加組：重新開始計時
     const se = sessionOf(t);
     if (isToday && se && se.end) {
@@ -2189,7 +2209,7 @@ function save() {
       if (mins(se.end, hm()) > Number(S.settings['自動結算分鐘'] || 20)) saveSession({ date:t, start:hm(), end:'' }); else saveSession({ date:t, end:'' });
     }
   }
-  const loc = Object.assign({}, s, { e1:type === '正式' ? e1(w, s.r, s.rir, s.eq, s.alg) : null, hard:hardOf(type, s.rir, est), pending:true });
+  const loc = segE1(Object.assign({}, s, { e1:type === '正式' ? e1(w, s.r, s.rir, s.eq, s.alg) : null, hard:hardOf(type, s.rir, est), pending:true }));
   const i = S.logs.findIndex(l => l.id === s.id);
   if (i >= 0) S.logs[i] = loc; else S.logs.push(loc);
   sortLogs(); flags(); enqueue(s);
@@ -2198,7 +2218,7 @@ function save() {
   const wasEdit = !!S.edit;
   S.hints = wasEdit ? [] : setHints(S.logs.find(l => l.id === s.id), est);
   if (!wasEdit && calOn() && c.cal && c.rir != null && type === '正式') S.calAsk = s.id;
-  S.edit = null; S.delArm = null; c.rir = null; c.q = '';
+  S.edit = null; S.delArm = null; c.rir = null; c.q = ''; if (c.split) { c.split = false; c.segs = []; }
   // 超級組：A 存完換 B（不計時），B 存完才開始休息、回到 A
   let startRest = !wasEdit && isToday;
   if (startRest) S.timer = null;                 // 按確定＝這組做完，舊的休息計時一定收掉
@@ -2261,7 +2281,7 @@ function setHints(l, est) {
 }
 // 休息評價：系統自己比對休息時間和次數、還能做
 function typicalRest(l) {
-  const k = key(l), v = S.logs.filter(x => key(x) === k && x.rest != null && x.rest >= 20 && x.rest <= 600 && x.id !== l.id && x.date >= addDays(l.date, -56)).map(x => x.rest).sort((a, b) => a - b);
+  const k = key(l), v = S.logs.filter(x => key(x) === k && x.idx > 1 && x.rest != null && x.rest >= 20 && x.rest <= 600 && x.id !== l.id && x.date >= addDays(l.date, -56)).map(x => x.rest).sort((a, b) => a - b);
   return v.length >= 3 ? v[Math.floor(v.length / 2)] : restOf(l.ex);
 }
 function restCheck(l) {
@@ -2282,9 +2302,10 @@ function restCheck(l) {
 function restCard(d) {
   const L = dayLogs(d).filter(l => l.type === '正式' && l.rest != null);
   if (L.length < 2) return '';
-  const by = {}; L.forEach(l => (by[l.ex] = by[l.ex] || []).push(l));
+  const by = {}; L.filter(l => l.idx > 1).forEach(l => (by[l.ex] = by[l.ex] || []).push(l));
+  const sw = L.filter(l => l.idx === 1);   // 每個動作第一組的「休息」＝換動作的空檔（換器材、喝水）
   const rows = Object.entries(by).map(([ex, A]) => { const avg = Math.round(A.reduce((a, b) => a + b.rest, 0) / A.length), flag = A.filter(l => restCheck(l)).length;
-    return `<div class="row" style="margin:5px 0"><span class="sp">${esc(ex)}</span><span class="sub">平均 ${fmtS(avg)}${flag ? `　<span class="tag warn">${flag} 組異常</span>` : ''}</span></div>`; }).join('');
+    return `<div class="row" style="margin:5px 0"><span class="sp">${esc(ex)}</span><span class="sub">平均 ${fmtS(avg)}${flag ? `　<span class="tag warn">${flag} 組異常</span>` : ''}</span></div>`; }).join('') + (sw.length ? `<div class="row" style="margin:5px 0;border-top:1px solid var(--bd);padding-top:6px"><span class="sp">換動作的空檔</span><span class="sub">平均 ${fmtS(Math.round(sw.reduce((a, b) => a + b.rest, 0) / sw.length))}（${sw.length} 次・最長 ${fmtS(Math.max(...sw.map(l => l.rest)))}）</span></div>` : '');
   return `<div class="card"><h2>組間休息</h2>${rows}<div class="sub" style="margin-top:4px">系統自動比對休息時間和次數、還能做；異常的組在記錄時已經提醒過</div></div>`;
 }
 function rememberCombo(name, eq, alg) {
@@ -2302,6 +2323,10 @@ function beep() {
     [0, 0.3].forEach(t => { const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination); g.gain.value = 0.2; o.start(audioCtx.currentTime + t); o.stop(audioCtx.currentTime + t + 0.18); });
   } catch (e) {}
 }
+function tick() {
+  try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.frequency.value = 660; o.connect(g); g.connect(audioCtx.destination); g.gain.value = 0.15; o.start(); o.stop(audioCtx.currentTime + 0.08); } catch (e) {}
+  try { navigator.vibrate && navigator.vibrate(40); } catch (e) {}
+}
 function startTimer(sec, ex) {
   try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume && audioCtx.resume(); } catch (e) {}
   S.timer = { start:Date.now(), target:sec, beeped:false, ex }; S.tView = 'big';
@@ -2315,7 +2340,18 @@ function tickTimer() {
   const te = $('tend'); if (te) te.textContent = restEnd();
   const pb = $('tpb'); if (pb) pb.style.width = Math.min(100, s / S.timer.target * 100) + '%';
   if (s < S.timer.target) $('timer').classList.remove('done');
-  if (s >= S.timer.target) { $('timer').classList.add('done'); if (!S.timer.beeped) { S.timer.beeped = true; beep(); } }
+  // 時間到自動開始下一組：最後 3 秒倒數 3、2、1（每秒嗶一聲），倒數完計時器自己收掉（設定可關）
+  const left = S.timer.target - s, auto = S.settings['休息自動開始'] !== '否';
+  if (auto && !S.timer.beeped && left >= 1 && left <= 3) {
+    el.textContent = String(left);
+    if (S.timer.cd !== left) { S.timer.cd = left; el.classList.remove('cd'); void el.offsetWidth; tick(); }
+    el.classList.add('cd');
+  } else el.classList.remove('cd');
+  if (s >= S.timer.target && !S.timer.beeped) {
+    S.timer.beeped = true; beep();
+    if (auto && s - S.timer.target < 5) { S.hints = []; restStop(); toast('開始下一組！'); return; }   // 從背景回來才發現時間早過了，就不自動收（讓你看到休息多久）
+  }
+  if (s >= S.timer.target) $('timer').classList.add('done');
   if (s > 900) restStop();          // 超過 15 分鐘沒動，計時器自己收掉
 }
 // 整體計時：今天超過 N 分鐘（預設 20）沒有新紀錄，就自動結算；最後一個動作是跑步的不算
@@ -2566,7 +2602,8 @@ function vSettings() {
   <div class="card"><h2>校準</h2><div class="sub">打開後，記組畫面會多一個「校準」按鈕</div><div class="chips" style="margin-top:6px">${['否','是'].map(v => `<button class="chip ${(st['顯示校準'] || '否') === v ? 'on' : ''}" data-a="set" data-k="顯示校準" data-v="${v}">${v === '是' ? '顯示' : '不顯示'}</button>`).join('')}</div></div>
   <div class="card"><h2>硬組門檻</h2><div class="sub">還能做幾下以內算硬組</div><div class="chips" style="margin-top:6px">${['1','2','3'].map(v => `<button class="chip ${(st['硬組門檻'] || '3') === v ? 'on' : ''}" data-a="set" data-k="硬組門檻" data-v="${v}">${v} 下以內</button>`).join('')}</div></div>
   <div class="card"><h2>預設目標</h2><div class="sub">沒有個別設定的動作，下一組重量建議用這個目標</div><div class="chips" style="margin-top:6px">${['0-1','1-2','2-3'].map(v => `<button class="chip ${(st['目標還能做'] || '1-2') === v ? 'on' : ''}" data-a="set" data-k="目標還能做" data-v="${v}">還能做 ${v.replace('-', '～')} 下</button>`).join('')}</div></div>
-  <div class="card"><h2>預設休息時間</h2>${[['大動作休息秒', 120], ['小動作休息秒', 90]].map(([k, d]) => `<div class="row" style="margin:6px 0"><span class="sp">${k.replace('休息秒', '')}</span><button class="chip" data-a="restDef" data-k="${k}" data-v="-15">−15</button><b style="width:52px;text-align:center">${fmtS(Number(st[k] || d))}</b><button class="chip" data-a="restDef" data-k="${k}" data-v="15">+15</button></div>`).join('')}<div class="sub">記組時按 −15／+15，會另外記住那個動作自己的休息時間</div></div>
+  <div class="card"><h2>預設休息時間</h2>${[['大動作休息秒', 120], ['小動作休息秒', 90]].map(([k, d]) => `<div class="row" style="margin:6px 0"><span class="sp">${k.replace('休息秒', '')}</span><button class="chip" data-a="restDef" data-k="${k}" data-v="-15">−15</button><b style="width:52px;text-align:center">${fmtS(Number(st[k] || d))}</b><button class="chip" data-a="restDef" data-k="${k}" data-v="15">+15</button></div>`).join('')}<div class="sub">記組時按 −15／+15，會另外記住那個動作自己的休息時間</div>
+  <div class="row" style="margin-top:10px;gap:6px"><span class="sp">時間到自動開始下一組<div class="sub">最後倒數 3、2、1，倒數完計時器自己收掉</div></span>${['是','否'].map(x => `<button class="chip ${(st['休息自動開始'] || '是') === x ? 'on' : ''}" data-a="set" data-k="休息自動開始" data-v="${x}">${x === '是' ? '開' : '關'}</button>`).join('')}</div></div>
   <div class="card"><h2>字體大小</h2><div class="row" style="gap:6px;flex-wrap:wrap">${字級.map(([n, v]) => `<button class="chip ${Number(ls.get('tl_fs', 1.15)) === v ? 'on' : ''}" style="flex:1;min-height:42px" data-a="fontSz" data-v="${v}">${n}</button>`).join('')}</div><div class="sub" style="margin-top:6px">iPhone 會再跟著手機「設定 → 顯示與亮度 → 文字大小」放大縮小；每台裝置分開記</div></div>
   <div class="card"><h2>人物皮膚</h2><div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap">${Object.keys(FIG_SKINS).map(n => `<button class="chip" style="flex:1 1 28%;min-height:40px" data-a="skin" data-v="${n}"${(st['人物皮膚'] || '基礎') === n ? ' data-on="1"' : ''}>${n}</button>`).join('')}</div></div>
   <div class="card"><h2>人物成長強度</h2>
@@ -2717,7 +2754,7 @@ document.addEventListener('click', ev => {
     case 'rirCancel': S.rirAsk = false; c.rirSel = null; render(); break;
     case 'kp': {
       c.eqOpen = false;
-      const cur0 = v === 'w' ? (c.w == null ? '' : fmtW(c.w)) : v === 'r' ? (c.r == null ? '' : c.r) : v === 'km' ? (c.km == null ? '' : fmtW(c.km)) : (c[v] == null ? '' : c[v]);
+      const cur0 = v === 'seg' ? '' : v === 'w' ? (c.w == null ? '' : fmtW(c.w)) : v === 'r' ? (c.r == null ? '' : c.r) : v === 'km' ? (c.km == null ? '' : fmtW(c.km)) : (c[v] == null ? '' : c[v]);
       S.kp = { field:v, val:String(cur0), fresh:true }; render(); break;
     }
     case 'key': {
@@ -2733,6 +2770,7 @@ document.addEventListener('click', ev => {
     }
     case 'kpCancel': S.kp = null; render(); break;
     case 'kpOk': { const k = S.kp, n = k.val === '' ? null : Number(k.val); if (k.field === 'w') c.w = n; else if (k.field === 'r') c.r = n == null ? null : Math.round(n);
+      else if (k.field === 'seg') { if (n > 0) { (c.segs = c.segs || []).push(Math.round(n)); c.r = c.segs.reduce((a, b) => a + b, 0); } }
       else if (k.field === 'km') c.km = n; else if (k.field === 'sec') c.sec = n == null ? 0 : Math.min(59, Math.round(n)); else c[k.field] = n == null ? null : Math.round(n);
       S.kp = null; if (k.field === 'r' && askRir()) S.rirAsk = true; render(); break; }
     case 'rir': { const n = Number(v); c.rir = c.rir === n ? null : n; render(); break; }
@@ -2752,8 +2790,8 @@ document.addEventListener('click', ev => {
     case 'calT': c.cal = !c.cal; render(); break;
     case 'save': if (askRir()) { S.rirAsk = true; render(); } else save(); break;
     case 'editSet': { const l = S.logs.find(x => x.id === v); if (!l) break; S.edit = l.id;
-      S.delArm = null; if (l.type === '有氧') { Object.assign(c, { km:l.w, min:Math.floor(l.r / 60), sec:l.r % 60, hr:hrOf(l) }); S.hints = []; render(); break; } S.delArm = null; Object.assign(c, { eq:l.eq, alg:l.alg, w:l.w, r:l.r, rir:l.rir != null ? l.rir : null, warm:l.type === '暖身', q:l.q || '', side:l.side || '' }); S.hints = []; render(); break; }
-    case 'cancelEdit': S.edit = null; S.delArm = null; render(); break;
+      S.delArm = null; if (l.type === '有氧') { Object.assign(c, { km:l.w, min:Math.floor(l.r / 60), sec:l.r % 60, hr:hrOf(l) }); S.hints = []; render(); break; } S.delArm = null; Object.assign(c, { eq:l.eq, alg:l.alg, w:l.w, r:l.r, rir:l.rir != null ? l.rir : null, warm:l.type === '暖身', q:l.q || '', side:l.side || '', split:!!segOf(l), segs:segOf(l) || [] }); S.hints = []; render(); break; }
+    case 'cancelEdit': S.edit = null; S.delArm = null; c.split = false; c.segs = []; render(); break;
     case 'del': {
       if (!S.delArm) { S.delArm = true; render(); break; }
       deleteSet(S.edit); S.edit = null; S.delArm = null; render(); break;
@@ -2775,6 +2813,10 @@ document.addEventListener('click', ev => {
     case 'side': c.side = v === '單手' ? '單手' : ''; render(); break;
     case 'ssAdd': if (!S.cur) break; S.pickSS = true; S.changing = false; S.kp = null; S.screen = 'pick'; render(); window.scrollTo(0, 0); break;
     case 'ssTab': ssSwitch(Number(v)); render(); break;
+    case 'ssKp': { ssSwitch(Number(k)); const c2 = S.cur; c2.eqOpen = false; S.kp = { field:v, val:String(v === 'w' ? (c2.w == null ? '' : fmtW(c2.w)) : (c2.r == null ? '' : c2.r)), fresh:true }; render(); break; }
+    case 'ssSave': ssSwitch(Number(v)); if (askRir()) { S.rirAsk = true; render(); } else save(); break;
+    case 'split': if (!c.split) { c._r = c.r; c.split = true; c.segs = []; c.r = null; } else { c.split = false; c.r = c.segs && c.segs.length ? c.segs.reduce((a, b) => a + b, 0) : c._r; c.segs = []; } render(); break;
+    case 'segUndo': c.segs.pop(); c.r = c.segs.length ? c.segs.reduce((a, b) => a + b, 0) : null; render(); break;
     case 'ssEnd': if (S.ss) { S.cur = S.ss.cur[S.ss.turn]; S.ss = null; } resumeRest(); render(); break;
     case 'askDel': S.confirmDel = v; render(); break;
     case 'cancelDel': S.confirmDel = null; render(); break;
