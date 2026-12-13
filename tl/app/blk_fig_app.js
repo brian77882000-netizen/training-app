@@ -84,7 +84,7 @@ const F3 = (() => {
     loading = Promise.all([window.__three, MD.load()]).then(paintNow).then(() => FIG3D.load()).then(D => {
       const canvas = document.createElement('canvas'); canvas.className = 'f3cv';
       const r = new THREE.WebGLRenderer({ canvas, antialias:true });
-      r.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
+      r.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));   // 1.5 倍解析度：看起來差不多，iPhone 比較不熱、不耗電
       const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(22, 1, 1, 200);
       const F = FIG3D.build(D, THREE); scene.add(F.group);
       st = { r, scene, cam, F, canvas, box:F.bbox(PARTS, 0) };
@@ -153,9 +153,12 @@ const F3 = (() => {
     c.position.set(view.tx + Math.sin(yaw) * Math.cos(pitch) * d, view.ty + Math.sin(pitch) * d, view.tz + Math.cos(yaw) * Math.cos(pitch) * d);
     c.lookAt(view.tx, view.ty, view.tz);
   }
+  let lastT = 0;
   function loop(now) {
     requestAnimationFrame(loop);
     if (!st || !st.canvas.isConnected || document.hidden) return;
+    if (!need && now - lastT < 31) return;   // 動畫（走路、跑步、動作示範）每秒 30 格；手指拖動時照樣每格都畫
+    lastT = now;
     if (st.F.tick(now)) need = true;
     if (pulse) {                                   // 存完一組：練到的肌肉鼓一下
       const k = (now - pulse.t0) / 1100;   // 鼓兩下：先大後小（像心跳／充血）
@@ -238,11 +241,11 @@ function figCard() {
     const ups = zs.filter(up).map(z => 區名[z]), downs = zs.filter(z => !up(z)).map(z => 區名[z]);
     const md = F.note.date.slice(5).replace('-', '/');
     const msg = [ups.length ? `${ups.join('、')}真的有長，全部保留` : '', downs.length ? `${downs.join('、')}上次量測後多長的部分保留 ${Math.round(F.keep * 100)}%` : ''].filter(Boolean).join('；');
-    note = (F.calibrating ? `依 ${md} InBody 校正中：` : `${md} InBody 校正完成：`) + msg;
+    note = [F.calibrating ? `${md} InBody 校正中` : `${md} InBody 已校正`, msg];
   }
   return `<div class="card fig-card"><div class="f3slot" data-mode="body"></div>
   <div class="row" style="justify-content:center;gap:6px;margin-top:4px">${['站立','走路','跑步'].map(m => `<button class="chip ${F3.motion === m ? 'on' : ''}" data-a="motion" data-v="${m}">${m}</button>`).join('')}</div>
-  ${note ? `<div class="hint" style="margin-top:6px">${esc(note)}</div>` : ''}
+  ${note ? `<details class="fignote"><summary>${esc(note[0])}・點開看</summary><div class="sub">${esc(note[1])}</div></details>` : ''}
   <details style="margin-top:6px"><summary class="sub">各部位等級與近 4 週硬組</summary><div class="lvgrid">${top.map(p => `<div><span>${p}</span><b>Lv ${F.lv[p]}</b><span class="sub">${F.shade[p]} 組／週</span></div>`).join('')}</div>
   <div class="sub" style="margin-top:6px">深淺＝近 4 週每週硬組（12 組最深）；肌肉大小＝從 ${F.start.replace(/-/g, '/')} 起累積的訓練，會比現實長得快，InBody 進來時校正。左右拖動可以旋轉，兩指捏合（電腦用滾輪）可以放大，點兩下回原本的大小。</div></details></div>`;
 }

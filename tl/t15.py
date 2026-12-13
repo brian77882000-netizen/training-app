@@ -42,6 +42,7 @@ async def go(scheme):
         await pg.goto(f'http://127.0.0.1:{PORT}/?c=' + base64.b64encode(json.dumps({'api':API,'key':'k123'}).encode()).decode()); await pg.wait_for_timeout(2500)
         print('offline reopen:', await pg.evaluate("[JSON.parse(localStorage.getItem('tl_cache')).logs.length, S.screen, S.logs.length, S.logs.filter(l=>l.date===today()).length, document.getElementById('toast')&&document.getElementById('toast').style.display, !!document.querySelector('.f3slot canvas'), document.querySelector('h1') && document.querySelector('h1').innerText]"), logs[-4:])
         await pg.screenshot(path=f'w_{scheme}_3offline.png')
+        if await pg.locator('.tov').count(): await pg.click('[data-a=tMin]')   # v6.15：重開會回到計時器
         await pg.click('nav [data-v=settings]'); await pg.wait_for_timeout(300)
         print('pwa card:', await pg.evaluate("[...document.querySelectorAll('.card h2')].map(x=>x.innerText).filter(t=>t.includes('秒開')).join()"))
         print(errs[:5]); await b.close()

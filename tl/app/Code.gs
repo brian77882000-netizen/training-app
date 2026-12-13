@@ -91,7 +91,7 @@ function 建立空白範本() {
 
 // ───────── 秒開版（PWA）：畫面放在 GitHub Pages，資料透過這裡讀寫 ─────────
 // 只開放下面這幾個函式，而且要帶對密碼（密碼存在指令碼屬性「秒開密碼」，舊 App 設定頁產生）
-const 秒開可用 = ['api_init', 'api_saveSets', 'api_deleteSet', 'api_saveExercise', 'api_saveSetting', 'api_saveSession', 'api_saveBody', 'api_saveTest', 'api_saveTemplates'];
+const 秒開可用 = ['api_init', 'api_saveSets', 'api_deleteSet', 'api_saveExercise', 'api_saveSetting', 'api_saveSession', 'api_saveBody', 'api_saveTest', 'api_saveTemplates', 'api_editBody', 'api_editTest'];
 function doPost(e) {
   let out;
   try {
@@ -114,15 +114,21 @@ function api_pwaKey(renew) {
 
 // ───────── API：頁面透過這幾個函式讀寫 ─────────
 
-function api_init() {
+function api_init(opt) {
+  if (typeof opt === 'string') { try { opt = JSON.parse(opt); } catch (e) { opt = null; } }
+  opt = opt || {};
   // 欄位檢查只在程式改版（欄位清單變了）時做一次，平常開 App 省下這幾次讀試算表
   const 欄位版 = 分頁.場次 + 場次欄.join() + 紀錄欄.join() + 動作欄.join() + 範本欄.join();
   const pr = PropertiesService.getScriptProperties();
   if (pr.getProperty('欄位版') !== 欄位版) { 升級欄位_(); pr.setProperty('欄位版', 欄位版); }
+  // 紀錄只在有變的時候才傳：用整份紀錄的 MD5 當版本，跟手機上存的一樣就不傳（紀錄越多越省；在試算表手動改也會被發現）
+  const logs = 讀紀錄_(), logsKey = Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, JSON.stringify(logs), Utilities.Charset.UTF_8));
+  const same = opt.logsKey && opt.logsKey === logsKey;
   return JSON.stringify({
     settings: 讀設定_(),
     exercises: 讀動作_(),
-    logs: 讀紀錄_(),
+    logs: same ? null : logs,
+    logsKey: logsKey,
     tests: 讀驗證_(),
     body: 讀身體_(),
     sessions: 讀場次_(),
@@ -211,6 +217,43 @@ function api_saveSession(obj) {
     sh.getRange(r, 1, 1, 3).setNumberFormat('@');
     sh.getRange(r, 1, 1, 4).setValues([row]);
     return JSON.stringify({ ok: true });
+  });
+}
+
+/** 修改或刪除一筆身體數據：match＝{date, time} 找那一列（從下往上找第一筆），data＝新的值；data 是 null 就刪掉那列。 */
+function api_editBody(obj) {
+  if (typeof obj === 'string') obj = JSON.parse(obj);
+  return 加鎖_(() => {
+    const sh = SpreadsheetApp.getActive().getSheetByName(分頁.身體);
+    const v = sh.getDataRange().getValues(), m = obj.match || {};
+    for (let i = v.length - 1; i >= 1; i--) {
+      if (日期字_(v[i][0]) !== m.date || (時間字_(v[i][1]) || '') !== (m.time || '')) continue;
+      if (!obj.data) { sh.deleteRow(i + 1); return JSON.stringify({ ok: true }); }
+      const o = obj.data, n = k => o[k] == null || o[k] === '' ? '' : Number(o[k]);
+      sh.getRange(i + 1, 1, 1, 2).setNumberFormat('@');
+      sh.getRange(i + 1, 1, 1, 15).setValues([[o.date, o.time || '', o.how || v[i][2] || 'InBody', n('weight'), n('smm'), n('fat'), n('pbf'), n('ffm'), n('vf'),
+        n('la'), n('ra'), n('trunk'), n('ll'), n('rl'), o.note || '']]);
+      return JSON.stringify({ ok: true });
+    }
+    return JSON.stringify({ ok: true, miss: true });
+  });
+}
+
+/** 修改或刪除一筆驗證：match＝{name, start}，data 是 null 就刪掉。 */
+function api_editTest(obj) {
+  if (typeof obj === 'string') obj = JSON.parse(obj);
+  return 加鎖_(() => {
+    const sh = SpreadsheetApp.getActive().getSheetByName(分頁.驗證);
+    const v = sh.getDataRange().getValues(), m = obj.match || {};
+    for (let i = v.length - 1; i >= 1; i--) {
+      if (String(v[i][0]) !== m.name || 日期字_(v[i][1]) !== m.start) continue;
+      if (!obj.data) { sh.deleteRow(i + 1); return JSON.stringify({ ok: true }); }
+      const o = obj.data;
+      sh.getRange(i + 1, 2, 1, 2).setNumberFormat('@');
+      sh.getRange(i + 1, 1, 1, 6).setValues([[o.name, o.start, o.end, o.change || '', o.metric || '', o.note || v[i][5] || '']]);
+      return JSON.stringify({ ok: true });
+    }
+    return JSON.stringify({ ok: true, miss: true });
   });
 }
 
