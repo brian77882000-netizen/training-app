@@ -248,7 +248,7 @@ const MD = (() => {
 
 /* ───── 基本資料 ───── */
 const 部位 = ['胸','背','前三角','側三角','後三角','二頭','三頭','前臂','腹','股四頭','腿後','臀','小腿'];
-const 版本 = '6.18（12/13 分段組、超級組同頁、自動倒數）';
+const 版本 = '6.19（12/13 倒三角、器材圖皮膚、動作示範）';
 const 分類 = ['胸','背','肩','手臂','腿','核心','有氧'];
 const 分類色 = {'胸':'#D85A30','背':'#7F77DD','肩':'#BA7517','手臂':'#D4537E','腿':'#1D9E75','核心':'#888780','有氧':'#378ADD'};
 const 器材表 = {'插片機械':['整台','單邊'],'槓片機械':['單邊','兩邊合計'],'槓鈴':['含槓','不含槓'],'史密斯':['不含槓','含槓'],'啞鈴':['每顆','兩顆合計'],'繩索':['整台','單邊'],'自體重':['自體重','加重','輔助']};
@@ -557,7 +557,7 @@ function perfOf(date, L) {
     const sc = bw ? l.r + (l.rir || 0) : (l.w || 0) * (1 + (l.r + (l.rir || 0)) / 30);
     if (!top || sc > top.sc || (sc === top.sc && (l.w || 0) > (top.w || 0))) top = { w:l.w, r:l.r, rir:l.rir, sc };
   });
-  const rs = L.filter(l => l.idx > 1).map(l => l.rest).filter(x => x != null && x >= 20 && x <= 600);
+  const rs = L.map(l => l.rest).filter(x => x != null && x >= 20 && x <= 600);
   return { date, L, ok, bw, top, hardN:L.filter(l => l.hard === '是' || l.hard === '可能').length,
     rest:rs.length >= 2 ? rs.reduce((a, b) => a + b, 0) / rs.length : null, deep:L.some(l => l.q === '更深更慢'), cheat:L.some(l => l.q === '借力') };
 }
@@ -843,19 +843,28 @@ const F3 = (() => {
     applyData();
     const m = slot.dataset.mode;
     if (m === 'focus') setFocus(slot.dataset.ex);
-    else if (mode !== 'body') { mode = 'body'; focus = null; st.F.U.shade.value = st._shade; if (motion !== '站立') st.F.setPose(motion); goView(FULL, 0, 0.05); }
+    else if (mode !== 'body') { mode = 'body'; focus = null; st.F.U.shade.value = st._shade; if (motion !== '站立' || st.F.playing) st.F.setPose(motion);   // 從記組頁回來：動作示範停掉、回站姿
+      goView(FULL, 0, 0.05); }
     else if (prev !== S.screen) { view = { ...FULL }; yaw = 0; pitch = 0.05; va = null; }   // 從別頁回主畫面：回到原本大小
     need = true;
   }
+  // 動作示範：動作名稱有關鍵字就用對應的模板，沒有就看主要部位
+  const DEMO_KEY = [[/彎舉/, n => /腿/.test(n) ? '腿彎舉' : '彎舉'], [/下壓|臂屈伸|三頭|頸後/, '下壓'], [/側平舉|反向飛鳥|後三角|面拉/, '側平舉'], [/前平舉/, '前平舉'],
+    [/肩推|推舉|過頭/, '肩推'], [/飛鳥|夾胸|蝴蝶/, '飛鳥'], [/臥推|推胸|伏地|挺身|雙槓|胸推/, '推'], [/下拉|引體/, '下拉'], [/划船|划/, '划船'],
+    [/硬舉|早安|RDL|臀推|橋/, '硬舉'], [/深蹲|蹲|腿推|弓箭|分腿|腿伸/, '蹲'], [/提踵|小腿/, '提踵'], [/捲腹|卷腹|仰臥起坐|腹|棒式/, '捲腹']];
+  const DEMO_PART = { 胸:'推', 背:'下拉', 前三角:'肩推', 側三角:'側平舉', 後三角:'側平舉', 二頭:'彎舉', 三頭:'下壓', 前臂:'彎舉', 腹:'捲腹', 股四頭:'蹲', 腿後:'硬舉', 臀:'蹲', 小腿:'提踵' };
+  const DEMO_ZOOM = { 蹲:2.2, 硬舉:2.2, 肩推:1.9, 下拉:1.9, 划船:1.8, 捲腹:1.6, 提踵:1.3 };
+  function demoKind(name) { for (const [re, k] of DEMO_KEY) if (re.test(name)) return typeof k === 'function' ? k(name) : k; return DEMO_PART[exOf(name).primary] || null; }
   function setFocus(name) {
     const e = exOf(name), sec = (e.secondary || '').split(',').map(s => s.trim()).filter(Boolean);
     const key = name + '|' + e.primary + '|' + sec.join(',');
     if (mode === 'focus' && focus && focus.key === key) return;
     mode = 'focus'; st.F.snap('站立');
+    const dk = S.settings['動作示範'] === '否' ? null : demoKind(name), demoOn = dk && st.F.demo && st.F.demo(dk);
     st.F.U.shade.value = PARTS.map(p => p === e.primary ? 1 : sec.includes(p) ? 0.38 : 0);
     const vv = VIEW[e.primary] || [0, 0], bb = st.F.bbox([e.primary], vv[1] ? 1 : 0);
     if (!bb) { focus = { key, v:FULL, yaw:0 }; goView(FULL, 0, 0.05); return; }
-    const c = [0, 1, 2].map(a => (bb.mn[a] + bb.mx[a]) / 2), size = Math.max((bb.mx[1] - bb.mn[1]) * 1.7, (bb.mx[0] - bb.mn[0]) * 1.5, 4.2);
+    const c = [0, 1, 2].map(a => (bb.mn[a] + bb.mx[a]) / 2), size = Math.max((bb.mx[1] - bb.mn[1]) * 1.7, (bb.mx[0] - bb.mn[0]) * 1.5, 4.2) * (demoOn ? DEMO_ZOOM[dk] || 1.5 : 1);
     const v = { tx:c[0], ty:c[1], tz:c[2], d:size / (2 * Math.tan(st.cam.fov * Math.PI / 360)) };
     focus = { key, v, yaw:vv[0] }; goView(v, vv[0], 0.05);
   }
@@ -873,7 +882,7 @@ const F3 = (() => {
     try { navigator.vibrate && navigator.vibrate(30); } catch (e) {}
   }
   function setMotion(m) { motion = m; if (st && mode === 'body') st.F.setPose(m); }
-  return { mount, setMotion, applyData, cheer, theme, preload: ensure, get motion() { return motion; }, get failed() { return failed; } };
+  return { mount, setMotion, applyData, cheer, theme, demoKind, get F() { return st && st.F; }, preload: ensure, get motion() { return motion; }, get failed() { return failed; } };
 })();
 
 function figCard() {
@@ -920,7 +929,8 @@ const FIG_BODY = {
   innerLeg: 0.45,        // 大腿、膝蓋內側的鼓起保留多少（太大兩膝會碰在一起，看起來像 X 型腿）
   baseMuscle: 0.15,      // 基礎體型（完全沒練）也帶多少肌肉（0＝原本的瘦版，1＝跟壯版一樣）
   glute: { thin:0.1, big:0.28, y:0, fold:0.06, foldY:-0.55, side:0.05 },   // 臀：瘦／壯時圓頂鼓多少、圓頂中心高度、臀下橫紋深度與高度、側面凹窩
-  waist: 0.08,           // V 形：練壯時腰收窄多少
+  waist: 0.12,           // V 形：練壯時腰收窄多少
+  vshape: { lat:0.18, latY:3.5, delt:0.2, deltR:0.7 },   // 倒三角：練壯時闊背肌往兩側撐開多少（高度 latY）、肩膀圓頂鼓多少（半徑 deltR）
   handSmooth: 4,         // 手修順次數（指節、指甲抹平成人台手）
   bodyCavity: 0.6,       // 身體凹處（肌肉之間）加陰影的強度
 };
@@ -932,6 +942,29 @@ const FIG_MOTION = {
   lean: { 站立:0, 走路:3, 跑步:7 },   // 整個人從腳踝往前傾幾度（重心往前）
   trunk: { 走路:3, 跑步:8 },          // 上半身（腰到胸）再往前彎幾度，頭會稍微抬回來看前面
   leanSpring: 0.35,                  // 換動作時重心晃回來的程度（越小越會晃；停下來時身體會先往後回擺一下）
+};
+// 動作示範（記組頁的部位圖跟著做動作）：每個模板＝一次動作過程 s（0→1→0）裡各關節要轉幾度
+//   部位：uarm 上臂、farm 前臂、thigh 大腿、shin 小腿、foot 腳掌、hip 上半身從髖部彎、spine 腰椎；軸 x（往前／往後擺）、y（水平轉）、z（往外張）
+//   角度是右邊身體的（左邊自動鏡射；部位後面加「右」＝只動右邊）；x 負＝往前抬（手往前、大腿往前）、正＝往後（膝蓋彎、身體往前彎）；z 正＝手往外張
+const FIG_DEMO = {
+  period: 2.4,        // 做一下幾秒
+  lock: { 蹲:1, 提踵:1, 硬舉:1 },   // 腳要踩在地上的模板
+  T: {
+    彎舉:   s => [['farm','x',-125*s], ['uarm','x',-8*s]],
+    下壓:   s => [['uarm','x',-12], ['farm','x',-95*(1-s)]],
+    側平舉: s => [['uarm','z',80*s], ['farm','x',-12]],
+    前平舉: s => [['uarm','x',-85*s]],
+    推:     s => [['uarm','x',-(40+45*s)], ['uarm','z',25*(1-s)], ['farm','x',-95*(1-s)]],
+    肩推:   s => [['uarm','z',95+65*s], ['farm','z',90*(1-s)]],
+    下拉:   s => [['uarm','z',160-95*s], ['farm','z',95*s]],
+    划船:   s => [['hip','x',40], ['uarm','x',-40+75*s], ['farm','x',-100*s]],
+    飛鳥:   s => [['uarm','z',80], ['uarm','y',-75*s], ['farm','x',-15]],
+    蹲:     s => [['hip','x',35*s], ['thigh','x',-90*s], ['shin','x',110*s], ['foot','x',-20*s], ['uarm','x',-75*s]],
+    硬舉:   s => [['hip','x',75*s], ['uarm','x',-75*s], ['thigh','x',-12*s], ['shin','x',18*s], ['foot','x',-6*s]],
+    腿彎舉: s => [['shin右','x',100*s]],
+    提踵:   s => [['foot','x',32*s]],
+    捲腹:   s => [['spine','x',40*s], ['uarm','x',-30*s]],
+  },
 };
 const FIG_SKINS = {
   // light／dark：淺色、深色模式的顏色。paper＝底色、ink＝線、accent＝練得多的部位、rim＝邊緣反光
@@ -946,6 +979,9 @@ const FIG_SKINS = {
           accentAmt:0.8, line:0.45, carve:0.6, carveW:2.2, shadow:0.55, toon:0.3, rim:0.25, outline:0.035, marble:1, metal:0 },
   青銅: { light:{ paper:0x8a5a2b, ink:0x2a1a0c, accent:0xc8923f, rim:0xf6d28a }, dark:{ paper:0x7a4f26, ink:0x1a0f06, accent:0xd9a04a, rim:0xf6d28a },
           accentAmt:0.7, line:0.55, carve:0.7, carveW:2.2, shadow:0.45, toon:0.5, rim:0.5, outline:0.04, marble:0, metal:1 },
+  // 器材圖：像健身器材上的肌肉貼紙，米白人體＋深色細線勾肌肉分界，練得多的部位整塊亮橘黃，光影很平
+  器材圖: { light:{ paper:0xf7f3ea, ink:0x2b2b2b, accent:0xf5a01a, rim:0xffffff }, dark:{ paper:0xe9e3d6, ink:0x1a1a1a, accent:0xf29a12, rim:0xffffff },
+          accentAmt:2.4, line:0.9, carve:0.75, carveW:1.6, shadow:0.82, toon:1, rim:0, outline:0.05, marble:0, metal:0, cavity:0.15, groove:0.15 },
   // 素描：單一暖棕褐（sepia）膚色、不分色塊，肌肉靠柔和明暗、凹處陰影、肌肉溝和暗面的細排線做出立體感（參考達文西風人體素描）
   素描: { light:{ paper:0xc8a47a, ink:0x3a2616, accent:0xa87a4e, rim:0xf6e4c4 }, dark:{ paper:0xbf9a6f, ink:0x2a1a0e, accent:0x9e7046, rim:0xf0dcb8 },
           accentAmt:0.22, line:0, carve:0.22, carveW:4.5, shadow:0.36, toon:0, rim:0.12, outline:0.025, marble:0, metal:0.22, cavity:0.85, groove:0.6, grooveW:0.24, hatch:0.8, form:0.55, lightDir:[-0.6, 0.65, 0.45] },
@@ -1015,6 +1051,15 @@ const FIG3D = (() => {
     if (B.waist) for (let v = 0; v < n; v++) { const o = v*3, y = pMin[o+1]; if (Math.abs(pMin[o]) > 1.9) continue;
       let ar = 0; for (const p of [5, 6, 7]) ar += mem[v*13+p] / 255; if (ar > 0.3) continue;
       pMax[o] *= 1 - B.waist * Math.exp(-(((y - 1.8) / 0.65) ** 2)); }
+    // 倒三角：闊背肌往兩側撐開（腋下到肋骨，越往下越少，接到收窄的腰）、肩膀做成圓頂（圓肩），只加在壯版
+    const VS = B.vshape;
+    if (VS) for (let v = 0; v < n; v++) { const o = v*3, x = pMin[o], y = pMin[o+1], z = pMin[o+2], lx = Math.abs(x), sg = Math.sign(x || 1);
+      const ar = (mem[v*13+5] + mem[v*13+6] + mem[v*13+7]) / 255, dl = (mem[v*13+2] + mem[v*13+3] + mem[v*13+4]) / 255;
+      if (VS.lat && lx < 1.6 && ar < 0.3 && y > 2.2 && y < 4.6) {
+        const nx = vn[o] * sg, w = sm(0.15, 0.6, nx) * sm(0.55, 1.0, lx) * Math.exp(-(((y - VS.latY) / (y < VS.latY ? 0.75 : 0.5)) ** 2)) * (1 - ar / 0.3) * sm(-0.2, 0.2, 0.6 - vn[o+2]);
+        pMax[o] += sg * VS.lat * w; pMax[o+2] -= VS.lat * 0.3 * w; }
+      if (VS.delt && dl > 0.05) { const R = VS.deltR || 0.6, r2 = ((lx - 2.1) ** 2 + (y - 4.55) ** 2 + (z - 0.12) ** 2) / (R * R);
+        if (r2 < 1) { const d = VS.delt * (1 - r2) ** 2 * Math.min(1, dl * 2); for (let a = 0; a < 3; a++) pMax[o+a] += vn[o+a] * d; } } }
     // 手：指節、指甲修順，跟人台頭一樣光滑（手指形狀保留）
     if (B.handSmooth) { const hb = D.M.bones.map(b => b.g === 1 && Math.abs(b.h[0]) >= 4.5), H = [];
       for (let v = 0; v < n; v++) { let w = 0, t = 0; for (let k = 0; k < 4; k++) { const q = D.sw[v*4+k]; t += q; if (hb[D.si[v*4+k]]) w += q; } if (t && w / t > 0.5) H.push(v); }
@@ -1227,7 +1272,7 @@ const FIG3D = (() => {
           float soft=mix(shadow*0.8,1.0,smoothstep(-0.25,0.7,lam))*(0.93+0.07*N.y);   // 包覆光：暗面再暗一點、上亮下暗
           float hard=mix(shadow,0.93,smoothstep(-0.05,0.05,lam))+0.07*smoothstep(0.55,0.65,lam);
           float tone=mix(soft,hard,toon);tone*=1.-groove*gv*(0.35+0.65*min(1.,vc*4.));   // 真的凹下去的交界溝比較深，平的交界只淡淡一條
-          vec3 base=mix(paper,accent,sh*shadeAmt);
+          vec3 base=mix(paper,accent,min(1.,sh*shadeAmt));
           if(marble>0.){vec3 p=vp*1.3;float n=sin(p.x*2.1+sin(p.y*1.7+p.z*2.3)*1.6+sin(p.z*3.1+p.x)*0.8);
             float vein=1.-smoothstep(0.0,0.08,abs(n));base=mix(base,ink,vein*0.35*marble);}
           tone*=mix(1.,0.45+0.55*smoothstep(-0.1,0.95,abs(N.z)),form);   // 轉離視線的邊緣變暗，圓柱、圓球的量感比較明顯
@@ -1318,6 +1363,36 @@ const FIG3D = (() => {
       flex = anim.f0.map((a, i) => a + (anim.f1[i] - a) * e); applyGrow(); setY(animY * (1 - e));
       skin(cur); if (k >= 1) anim = null; return true;
     }
+    // 動作示範：用站姿當底，照 FIG_DEMO 的模板把關節轉到「世界座標」的角度，做成跟走路一樣的循環動畫
+    const sideOf = i => bones.findIndex((b, j) => j !== i && Math.abs(b.h[0] + bones[i].h[0]) < 0.02 && Math.abs(b.h[1] - bones[i].h[1]) < 0.02 && Math.abs(b.h[2] - bones[i].h[2]) < 0.02);
+    const near = (g, x, y) => { let k = -1, d = 1e9; bones.forEach((b, i) => { if (b.g !== g) return; const e = (b.h[0] - x) ** 2 + (b.h[1] - y) ** 2; if (e < d) { d = e; k = i; } }); return k; };
+    let JR = null;
+    function joints() {
+      if (JR) return JR;
+      const R = { uarm:near(1, 2.28, 4.2), farm:near(1, 3.33, 2.87), thigh:near(2, 0.91, -0.42), shin:near(2, 1.44, -3.61), foot:near(2, 1.8, -7.52) };
+      JR = {}; for (const k in R) JR[k] = [R[k], sideOf(R[k])];
+      JR.hip = [bones.findIndex(b => b.g === 0 && b.p === 0 && Math.abs(b.h[0]) < 1e-3 && b.h[1] > 0.2 && b.h[1] < 0.6)];
+      JR.spine = core.filter(i => bones[i].h[1] > 1 && bones[i].h[1] < 2.6);
+      return JR;
+    }
+    function demo(kind, fix) {   // fix＝停在動作的哪個位置（0～1，0.5＝做到最滿），測試截圖用
+      const nm = '示範:' + kind, T = FIG_DEMO.T[kind];
+      if (!T) return false;
+      if (!D.M.anims[nm]) {
+        const J = joints(), P0 = D.M.poses['站立'] || {}, N = 24, ax = { x:[1, 0, 0], y:[0, 1, 0], z:[0, 0, 1] };
+        const frames = Q => { const out = [];
+          for (let f = 0; f < N; f++) { const s = (1 - Math.cos(2 * Math.PI * f / N)) / 2, R = bones.map((_, i) => toQ(Q, i)), add = bones.map(() => null);
+            for (const [pt, a, deg] of T(s)) { const part = pt.replace('右', ''); (J[part] || []).slice(0, pt.endsWith('右') ? 1 : 9).forEach((bi, side) => { if (bi < 0) return;
+              const many = part === 'spine' ? J.spine.length : 1, ang = deg * Math.PI / 180 / many * (side && a !== 'x' ? -1 : 1);
+              const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...ax[a]), ang); add[bi] = add[bi] ? q.multiply(add[bi]) : q; }); }
+            for (let i = 0; i < nb; i++) if (add[i]) R[i] = add[i].multiply(R[i]);   // 骨頭的轉動是疊在父骨頭之後、用世界座標算的，直接左乘
+            out.push(R.map(q => [q.x, q.y, q.z, q.w])); }
+          return out; };
+        D.M.anims[nm] = { thin:frames(P0.thin), big:frames(P0.big), bob:new Array(N).fill(0), period:FIG_DEMO.period };
+        FIG_MOTION.footLock[nm] = FIG_DEMO.lock[kind] || 0;
+      }
+      startAnim(nm); if (fix != null) play.fix = fix; return true;
+    }
     function snap(name) { play = null; setY(0); const t = target(name); t.forEach((q, i) => cur[i].copy(q)); flex = flexOf(name); applyGrow(); skin(cur); }
     // 走路、跑步：循環動畫，切換時 0.4 秒淡入
     let play = null;
@@ -1357,7 +1432,7 @@ const FIG3D = (() => {
     }
     const tmpA = new THREE.Quaternion(), tq0 = new THREE.Quaternion(), tq1 = new THREE.Quaternion();
     function animTick(now) {
-      const A = play.A, n = A.qt.length, el = Math.max(0, now - play.t0), ph = (el / 1000 / A.period) % 1 * n;
+      const A = play.A, n = A.qt.length, el = play.fix != null ? 1e6 : Math.max(0, now - play.t0), ph = play.fix != null ? play.fix * n : (el / 1000 / A.period) % 1 * n;
       const f0 = Math.floor(ph) % n, f1 = (f0 + 1) % n, k = ph - Math.floor(ph);
       const w = Math.min(1, el / 400), e = w * w * (3 - 2 * w);
       for (let i = 0; i < nb; i++) {
@@ -1407,9 +1482,9 @@ const FIG3D = (() => {
       U.shadeAmt.value = S.accentAmt; U.lineAmt.value = S.line; U.carveAmt.value = S.carve; U.carveW.value = S.carveW; U.shadow.value = S.shadow;
       U.toon.value = S.toon; U.rimAmt.value = S.rim; U.outline.value = S.outline; U.marble.value = S.marble; U.metal.value = S.metal; U.cavity.value = S.cavity ?? 0.35; U.groove.value = S.groove ?? 0.3; U.hatch.value = S.hatch ?? 0; U.form.value = S.form ?? 0; U.grooveW.value = S.grooveW ?? 0.18; U.L.value.set(...(S.lightDir || [0.45, 0.55, 0.9])).normalize();
     }
-    return { group:grp, U, setPose, tick, snap, setBase, bbox, setLevels, setSkin, get skin() { return skinName; }, PARTS };
+    return { group:grp, U, setPose, tick, snap, demo, setBase, bbox, setLevels, setSkin, get skin() { return skinName; }, get playing() { return play ? play.name : null; }, PARTS };
   }
-  return { load, build, PARTS, SKINS:FIG_SKINS, BODY:FIG_BODY };
+  return { load, build, PARTS, SKINS:FIG_SKINS, BODY:FIG_BODY, DEMO:FIG_DEMO };
 })();
 
 /* ───── 成就 ───── */
@@ -2605,7 +2680,7 @@ function vSettings() {
   <div class="card"><h2>預設休息時間</h2>${[['大動作休息秒', 120], ['小動作休息秒', 90]].map(([k, d]) => `<div class="row" style="margin:6px 0"><span class="sp">${k.replace('休息秒', '')}</span><button class="chip" data-a="restDef" data-k="${k}" data-v="-15">−15</button><b style="width:52px;text-align:center">${fmtS(Number(st[k] || d))}</b><button class="chip" data-a="restDef" data-k="${k}" data-v="15">+15</button></div>`).join('')}<div class="sub">記組時按 −15／+15，會另外記住那個動作自己的休息時間</div>
   <div class="row" style="margin-top:10px;gap:6px"><span class="sp">時間到自動開始下一組<div class="sub">最後倒數 3、2、1，倒數完計時器自己收掉</div></span>${['是','否'].map(x => `<button class="chip ${(st['休息自動開始'] || '是') === x ? 'on' : ''}" data-a="set" data-k="休息自動開始" data-v="${x}">${x === '是' ? '開' : '關'}</button>`).join('')}</div></div>
   <div class="card"><h2>字體大小</h2><div class="row" style="gap:6px;flex-wrap:wrap">${字級.map(([n, v]) => `<button class="chip ${Number(ls.get('tl_fs', 1.15)) === v ? 'on' : ''}" style="flex:1;min-height:42px" data-a="fontSz" data-v="${v}">${n}</button>`).join('')}</div><div class="sub" style="margin-top:6px">iPhone 會再跟著手機「設定 → 顯示與亮度 → 文字大小」放大縮小；每台裝置分開記</div></div>
-  <div class="card"><h2>人物皮膚</h2><div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap">${Object.keys(FIG_SKINS).map(n => `<button class="chip" style="flex:1 1 28%;min-height:40px" data-a="skin" data-v="${n}"${(st['人物皮膚'] || '基礎') === n ? ' data-on="1"' : ''}>${n}</button>`).join('')}</div></div>
+  <div class="card"><h2>人物皮膚</h2><div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap">${Object.keys(FIG_SKINS).map(n => `<button class="chip" style="flex:1 1 28%;min-height:40px" data-a="skin" data-v="${n}"${(st['人物皮膚'] || '基礎') === n ? ' data-on="1"' : ''}>${n}</button>`).join('')}</div><div class="row" style="margin-top:10px;gap:6px"><span class="sp">記組時部位圖跟著做動作<div class="sub">彎舉、推、蹲、硬舉…照動作名稱自動配</div></span>${['是','否'].map(x => `<button class="chip ${(st['動作示範'] || '是') === x ? 'on' : ''}" data-a="set" data-k="動作示範" data-v="${x}">${x === '是' ? '開' : '關'}</button>`).join('')}</div></div>
   <div class="card"><h2>人物成長強度</h2>
     <div class="sub">重訓</div><div class="row" style="gap:6px;margin:4px 0 10px;flex-wrap:wrap">${[[0.5,'0.5×'],[0.75,'0.75×'],[1,'標準'],[1.5,'1.5×'],[2,'2×']].map(([v, n]) => `<button class="chip" style="flex:1;min-height:40px" data-a="grow" data-k="人物成長倍率" data-v="${v}">${n}</button>`).join('').replace(`data-v="${Number(st['人物成長倍率'] || 1)}"`, `data-v="${Number(st['人物成長倍率'] || 1)}" data-on="1"`)}</div>
     <div class="sub">跑步</div><div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap">${[[0,'不影響'],[0.5,'0.5×'],[1,'標準'],[2,'2×']].map(([v, n]) => `<button class="chip" style="flex:1;min-height:40px" data-a="grow" data-k="跑步成長倍率" data-v="${v}">${n}</button>`).join('').replace(`data-v="${Number(st['跑步成長倍率'] ?? 1)}"`, `data-v="${Number(st['跑步成長倍率'] ?? 1)}" data-on="1"`)}</div>

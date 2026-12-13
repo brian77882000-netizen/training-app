@@ -17,7 +17,8 @@ const FIG_BODY = {
   innerLeg: 0.45,        // 大腿、膝蓋內側的鼓起保留多少（太大兩膝會碰在一起，看起來像 X 型腿）
   baseMuscle: 0.15,      // 基礎體型（完全沒練）也帶多少肌肉（0＝原本的瘦版，1＝跟壯版一樣）
   glute: { thin:0.1, big:0.28, y:0, fold:0.06, foldY:-0.55, side:0.05 },   // 臀：瘦／壯時圓頂鼓多少、圓頂中心高度、臀下橫紋深度與高度、側面凹窩
-  waist: 0.08,           // V 形：練壯時腰收窄多少
+  waist: 0.12,           // V 形：練壯時腰收窄多少
+  vshape: { lat:0.18, latY:3.5, delt:0.2, deltR:0.7 },   // 倒三角：練壯時闊背肌往兩側撐開多少（高度 latY）、肩膀圓頂鼓多少（半徑 deltR）
   handSmooth: 4,         // 手修順次數（指節、指甲抹平成人台手）
   bodyCavity: 0.6,       // 身體凹處（肌肉之間）加陰影的強度
 };
@@ -29,6 +30,29 @@ const FIG_MOTION = {
   lean: { 站立:0, 走路:3, 跑步:7 },   // 整個人從腳踝往前傾幾度（重心往前）
   trunk: { 走路:3, 跑步:8 },          // 上半身（腰到胸）再往前彎幾度，頭會稍微抬回來看前面
   leanSpring: 0.35,                  // 換動作時重心晃回來的程度（越小越會晃；停下來時身體會先往後回擺一下）
+};
+// 動作示範（記組頁的部位圖跟著做動作）：每個模板＝一次動作過程 s（0→1→0）裡各關節要轉幾度
+//   部位：uarm 上臂、farm 前臂、thigh 大腿、shin 小腿、foot 腳掌、hip 上半身從髖部彎、spine 腰椎；軸 x（往前／往後擺）、y（水平轉）、z（往外張）
+//   角度是右邊身體的（左邊自動鏡射；部位後面加「右」＝只動右邊）；x 負＝往前抬（手往前、大腿往前）、正＝往後（膝蓋彎、身體往前彎）；z 正＝手往外張
+const FIG_DEMO = {
+  period: 2.4,        // 做一下幾秒
+  lock: { 蹲:1, 提踵:1, 硬舉:1 },   // 腳要踩在地上的模板
+  T: {
+    彎舉:   s => [['farm','x',-125*s], ['uarm','x',-8*s]],
+    下壓:   s => [['uarm','x',-12], ['farm','x',-95*(1-s)]],
+    側平舉: s => [['uarm','z',80*s], ['farm','x',-12]],
+    前平舉: s => [['uarm','x',-85*s]],
+    推:     s => [['uarm','x',-(40+45*s)], ['uarm','z',25*(1-s)], ['farm','x',-95*(1-s)]],
+    肩推:   s => [['uarm','z',95+65*s], ['farm','z',90*(1-s)]],
+    下拉:   s => [['uarm','z',160-95*s], ['farm','z',95*s]],
+    划船:   s => [['hip','x',40], ['uarm','x',-40+75*s], ['farm','x',-100*s]],
+    飛鳥:   s => [['uarm','z',80], ['uarm','y',-75*s], ['farm','x',-15]],
+    蹲:     s => [['hip','x',35*s], ['thigh','x',-90*s], ['shin','x',110*s], ['foot','x',-20*s], ['uarm','x',-75*s]],
+    硬舉:   s => [['hip','x',75*s], ['uarm','x',-75*s], ['thigh','x',-12*s], ['shin','x',18*s], ['foot','x',-6*s]],
+    腿彎舉: s => [['shin右','x',100*s]],
+    提踵:   s => [['foot','x',32*s]],
+    捲腹:   s => [['spine','x',40*s], ['uarm','x',-30*s]],
+  },
 };
 const FIG_SKINS = {
   // light／dark：淺色、深色模式的顏色。paper＝底色、ink＝線、accent＝練得多的部位、rim＝邊緣反光
@@ -43,6 +67,9 @@ const FIG_SKINS = {
           accentAmt:0.8, line:0.45, carve:0.6, carveW:2.2, shadow:0.55, toon:0.3, rim:0.25, outline:0.035, marble:1, metal:0 },
   青銅: { light:{ paper:0x8a5a2b, ink:0x2a1a0c, accent:0xc8923f, rim:0xf6d28a }, dark:{ paper:0x7a4f26, ink:0x1a0f06, accent:0xd9a04a, rim:0xf6d28a },
           accentAmt:0.7, line:0.55, carve:0.7, carveW:2.2, shadow:0.45, toon:0.5, rim:0.5, outline:0.04, marble:0, metal:1 },
+  // 器材圖：像健身器材上的肌肉貼紙，米白人體＋深色細線勾肌肉分界，練得多的部位整塊亮橘黃，光影很平
+  器材圖: { light:{ paper:0xf7f3ea, ink:0x2b2b2b, accent:0xf5a01a, rim:0xffffff }, dark:{ paper:0xe9e3d6, ink:0x1a1a1a, accent:0xf29a12, rim:0xffffff },
+          accentAmt:2.4, line:0.9, carve:0.75, carveW:1.6, shadow:0.82, toon:1, rim:0, outline:0.05, marble:0, metal:0, cavity:0.15, groove:0.15 },
   // 素描：單一暖棕褐（sepia）膚色、不分色塊，肌肉靠柔和明暗、凹處陰影、肌肉溝和暗面的細排線做出立體感（參考達文西風人體素描）
   素描: { light:{ paper:0xc8a47a, ink:0x3a2616, accent:0xa87a4e, rim:0xf6e4c4 }, dark:{ paper:0xbf9a6f, ink:0x2a1a0e, accent:0x9e7046, rim:0xf0dcb8 },
           accentAmt:0.22, line:0, carve:0.22, carveW:4.5, shadow:0.36, toon:0, rim:0.12, outline:0.025, marble:0, metal:0.22, cavity:0.85, groove:0.6, grooveW:0.24, hatch:0.8, form:0.55, lightDir:[-0.6, 0.65, 0.45] },
@@ -112,6 +139,15 @@ const FIG3D = (() => {
     if (B.waist) for (let v = 0; v < n; v++) { const o = v*3, y = pMin[o+1]; if (Math.abs(pMin[o]) > 1.9) continue;
       let ar = 0; for (const p of [5, 6, 7]) ar += mem[v*13+p] / 255; if (ar > 0.3) continue;
       pMax[o] *= 1 - B.waist * Math.exp(-(((y - 1.8) / 0.65) ** 2)); }
+    // 倒三角：闊背肌往兩側撐開（腋下到肋骨，越往下越少，接到收窄的腰）、肩膀做成圓頂（圓肩），只加在壯版
+    const VS = B.vshape;
+    if (VS) for (let v = 0; v < n; v++) { const o = v*3, x = pMin[o], y = pMin[o+1], z = pMin[o+2], lx = Math.abs(x), sg = Math.sign(x || 1);
+      const ar = (mem[v*13+5] + mem[v*13+6] + mem[v*13+7]) / 255, dl = (mem[v*13+2] + mem[v*13+3] + mem[v*13+4]) / 255;
+      if (VS.lat && lx < 1.6 && ar < 0.3 && y > 2.2 && y < 4.6) {
+        const nx = vn[o] * sg, w = sm(0.15, 0.6, nx) * sm(0.55, 1.0, lx) * Math.exp(-(((y - VS.latY) / (y < VS.latY ? 0.75 : 0.5)) ** 2)) * (1 - ar / 0.3) * sm(-0.2, 0.2, 0.6 - vn[o+2]);
+        pMax[o] += sg * VS.lat * w; pMax[o+2] -= VS.lat * 0.3 * w; }
+      if (VS.delt && dl > 0.05) { const R = VS.deltR || 0.6, r2 = ((lx - 2.1) ** 2 + (y - 4.55) ** 2 + (z - 0.12) ** 2) / (R * R);
+        if (r2 < 1) { const d = VS.delt * (1 - r2) ** 2 * Math.min(1, dl * 2); for (let a = 0; a < 3; a++) pMax[o+a] += vn[o+a] * d; } } }
     // 手：指節、指甲修順，跟人台頭一樣光滑（手指形狀保留）
     if (B.handSmooth) { const hb = D.M.bones.map(b => b.g === 1 && Math.abs(b.h[0]) >= 4.5), H = [];
       for (let v = 0; v < n; v++) { let w = 0, t = 0; for (let k = 0; k < 4; k++) { const q = D.sw[v*4+k]; t += q; if (hb[D.si[v*4+k]]) w += q; } if (t && w / t > 0.5) H.push(v); }
@@ -324,7 +360,7 @@ const FIG3D = (() => {
           float soft=mix(shadow*0.8,1.0,smoothstep(-0.25,0.7,lam))*(0.93+0.07*N.y);   // 包覆光：暗面再暗一點、上亮下暗
           float hard=mix(shadow,0.93,smoothstep(-0.05,0.05,lam))+0.07*smoothstep(0.55,0.65,lam);
           float tone=mix(soft,hard,toon);tone*=1.-groove*gv*(0.35+0.65*min(1.,vc*4.));   // 真的凹下去的交界溝比較深，平的交界只淡淡一條
-          vec3 base=mix(paper,accent,sh*shadeAmt);
+          vec3 base=mix(paper,accent,min(1.,sh*shadeAmt));
           if(marble>0.){vec3 p=vp*1.3;float n=sin(p.x*2.1+sin(p.y*1.7+p.z*2.3)*1.6+sin(p.z*3.1+p.x)*0.8);
             float vein=1.-smoothstep(0.0,0.08,abs(n));base=mix(base,ink,vein*0.35*marble);}
           tone*=mix(1.,0.45+0.55*smoothstep(-0.1,0.95,abs(N.z)),form);   // 轉離視線的邊緣變暗，圓柱、圓球的量感比較明顯
@@ -415,6 +451,36 @@ const FIG3D = (() => {
       flex = anim.f0.map((a, i) => a + (anim.f1[i] - a) * e); applyGrow(); setY(animY * (1 - e));
       skin(cur); if (k >= 1) anim = null; return true;
     }
+    // 動作示範：用站姿當底，照 FIG_DEMO 的模板把關節轉到「世界座標」的角度，做成跟走路一樣的循環動畫
+    const sideOf = i => bones.findIndex((b, j) => j !== i && Math.abs(b.h[0] + bones[i].h[0]) < 0.02 && Math.abs(b.h[1] - bones[i].h[1]) < 0.02 && Math.abs(b.h[2] - bones[i].h[2]) < 0.02);
+    const near = (g, x, y) => { let k = -1, d = 1e9; bones.forEach((b, i) => { if (b.g !== g) return; const e = (b.h[0] - x) ** 2 + (b.h[1] - y) ** 2; if (e < d) { d = e; k = i; } }); return k; };
+    let JR = null;
+    function joints() {
+      if (JR) return JR;
+      const R = { uarm:near(1, 2.28, 4.2), farm:near(1, 3.33, 2.87), thigh:near(2, 0.91, -0.42), shin:near(2, 1.44, -3.61), foot:near(2, 1.8, -7.52) };
+      JR = {}; for (const k in R) JR[k] = [R[k], sideOf(R[k])];
+      JR.hip = [bones.findIndex(b => b.g === 0 && b.p === 0 && Math.abs(b.h[0]) < 1e-3 && b.h[1] > 0.2 && b.h[1] < 0.6)];
+      JR.spine = core.filter(i => bones[i].h[1] > 1 && bones[i].h[1] < 2.6);
+      return JR;
+    }
+    function demo(kind, fix) {   // fix＝停在動作的哪個位置（0～1，0.5＝做到最滿），測試截圖用
+      const nm = '示範:' + kind, T = FIG_DEMO.T[kind];
+      if (!T) return false;
+      if (!D.M.anims[nm]) {
+        const J = joints(), P0 = D.M.poses['站立'] || {}, N = 24, ax = { x:[1, 0, 0], y:[0, 1, 0], z:[0, 0, 1] };
+        const frames = Q => { const out = [];
+          for (let f = 0; f < N; f++) { const s = (1 - Math.cos(2 * Math.PI * f / N)) / 2, R = bones.map((_, i) => toQ(Q, i)), add = bones.map(() => null);
+            for (const [pt, a, deg] of T(s)) { const part = pt.replace('右', ''); (J[part] || []).slice(0, pt.endsWith('右') ? 1 : 9).forEach((bi, side) => { if (bi < 0) return;
+              const many = part === 'spine' ? J.spine.length : 1, ang = deg * Math.PI / 180 / many * (side && a !== 'x' ? -1 : 1);
+              const q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...ax[a]), ang); add[bi] = add[bi] ? q.multiply(add[bi]) : q; }); }
+            for (let i = 0; i < nb; i++) if (add[i]) R[i] = add[i].multiply(R[i]);   // 骨頭的轉動是疊在父骨頭之後、用世界座標算的，直接左乘
+            out.push(R.map(q => [q.x, q.y, q.z, q.w])); }
+          return out; };
+        D.M.anims[nm] = { thin:frames(P0.thin), big:frames(P0.big), bob:new Array(N).fill(0), period:FIG_DEMO.period };
+        FIG_MOTION.footLock[nm] = FIG_DEMO.lock[kind] || 0;
+      }
+      startAnim(nm); if (fix != null) play.fix = fix; return true;
+    }
     function snap(name) { play = null; setY(0); const t = target(name); t.forEach((q, i) => cur[i].copy(q)); flex = flexOf(name); applyGrow(); skin(cur); }
     // 走路、跑步：循環動畫，切換時 0.4 秒淡入
     let play = null;
@@ -454,7 +520,7 @@ const FIG3D = (() => {
     }
     const tmpA = new THREE.Quaternion(), tq0 = new THREE.Quaternion(), tq1 = new THREE.Quaternion();
     function animTick(now) {
-      const A = play.A, n = A.qt.length, el = Math.max(0, now - play.t0), ph = (el / 1000 / A.period) % 1 * n;
+      const A = play.A, n = A.qt.length, el = play.fix != null ? 1e6 : Math.max(0, now - play.t0), ph = play.fix != null ? play.fix * n : (el / 1000 / A.period) % 1 * n;
       const f0 = Math.floor(ph) % n, f1 = (f0 + 1) % n, k = ph - Math.floor(ph);
       const w = Math.min(1, el / 400), e = w * w * (3 - 2 * w);
       for (let i = 0; i < nb; i++) {
@@ -504,7 +570,7 @@ const FIG3D = (() => {
       U.shadeAmt.value = S.accentAmt; U.lineAmt.value = S.line; U.carveAmt.value = S.carve; U.carveW.value = S.carveW; U.shadow.value = S.shadow;
       U.toon.value = S.toon; U.rimAmt.value = S.rim; U.outline.value = S.outline; U.marble.value = S.marble; U.metal.value = S.metal; U.cavity.value = S.cavity ?? 0.35; U.groove.value = S.groove ?? 0.3; U.hatch.value = S.hatch ?? 0; U.form.value = S.form ?? 0; U.grooveW.value = S.grooveW ?? 0.18; U.L.value.set(...(S.lightDir || [0.45, 0.55, 0.9])).normalize();
     }
-    return { group:grp, U, setPose, tick, snap, setBase, bbox, setLevels, setSkin, get skin() { return skinName; }, PARTS };
+    return { group:grp, U, setPose, tick, snap, demo, setBase, bbox, setLevels, setSkin, get skin() { return skinName; }, get playing() { return play ? play.name : null; }, PARTS };
   }
-  return { load, build, PARTS, SKINS:FIG_SKINS, BODY:FIG_BODY };
+  return { load, build, PARTS, SKINS:FIG_SKINS, BODY:FIG_BODY, DEMO:FIG_DEMO };
 })();

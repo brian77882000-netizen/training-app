@@ -187,19 +187,28 @@ const F3 = (() => {
     applyData();
     const m = slot.dataset.mode;
     if (m === 'focus') setFocus(slot.dataset.ex);
-    else if (mode !== 'body') { mode = 'body'; focus = null; st.F.U.shade.value = st._shade; if (motion !== '站立') st.F.setPose(motion); goView(FULL, 0, 0.05); }
+    else if (mode !== 'body') { mode = 'body'; focus = null; st.F.U.shade.value = st._shade; if (motion !== '站立' || st.F.playing) st.F.setPose(motion);   // 從記組頁回來：動作示範停掉、回站姿
+      goView(FULL, 0, 0.05); }
     else if (prev !== S.screen) { view = { ...FULL }; yaw = 0; pitch = 0.05; va = null; }   // 從別頁回主畫面：回到原本大小
     need = true;
   }
+  // 動作示範：動作名稱有關鍵字就用對應的模板，沒有就看主要部位
+  const DEMO_KEY = [[/彎舉/, n => /腿/.test(n) ? '腿彎舉' : '彎舉'], [/下壓|臂屈伸|三頭|頸後/, '下壓'], [/側平舉|反向飛鳥|後三角|面拉/, '側平舉'], [/前平舉/, '前平舉'],
+    [/肩推|推舉|過頭/, '肩推'], [/飛鳥|夾胸|蝴蝶/, '飛鳥'], [/臥推|推胸|伏地|挺身|雙槓|胸推/, '推'], [/下拉|引體/, '下拉'], [/划船|划/, '划船'],
+    [/硬舉|早安|RDL|臀推|橋/, '硬舉'], [/深蹲|蹲|腿推|弓箭|分腿|腿伸/, '蹲'], [/提踵|小腿/, '提踵'], [/捲腹|卷腹|仰臥起坐|腹|棒式/, '捲腹']];
+  const DEMO_PART = { 胸:'推', 背:'下拉', 前三角:'肩推', 側三角:'側平舉', 後三角:'側平舉', 二頭:'彎舉', 三頭:'下壓', 前臂:'彎舉', 腹:'捲腹', 股四頭:'蹲', 腿後:'硬舉', 臀:'蹲', 小腿:'提踵' };
+  const DEMO_ZOOM = { 蹲:2.2, 硬舉:2.2, 肩推:1.9, 下拉:1.9, 划船:1.8, 捲腹:1.6, 提踵:1.3 };
+  function demoKind(name) { for (const [re, k] of DEMO_KEY) if (re.test(name)) return typeof k === 'function' ? k(name) : k; return DEMO_PART[exOf(name).primary] || null; }
   function setFocus(name) {
     const e = exOf(name), sec = (e.secondary || '').split(',').map(s => s.trim()).filter(Boolean);
     const key = name + '|' + e.primary + '|' + sec.join(',');
     if (mode === 'focus' && focus && focus.key === key) return;
     mode = 'focus'; st.F.snap('站立');
+    const dk = S.settings['動作示範'] === '否' ? null : demoKind(name), demoOn = dk && st.F.demo && st.F.demo(dk);
     st.F.U.shade.value = PARTS.map(p => p === e.primary ? 1 : sec.includes(p) ? 0.38 : 0);
     const vv = VIEW[e.primary] || [0, 0], bb = st.F.bbox([e.primary], vv[1] ? 1 : 0);
     if (!bb) { focus = { key, v:FULL, yaw:0 }; goView(FULL, 0, 0.05); return; }
-    const c = [0, 1, 2].map(a => (bb.mn[a] + bb.mx[a]) / 2), size = Math.max((bb.mx[1] - bb.mn[1]) * 1.7, (bb.mx[0] - bb.mn[0]) * 1.5, 4.2);
+    const c = [0, 1, 2].map(a => (bb.mn[a] + bb.mx[a]) / 2), size = Math.max((bb.mx[1] - bb.mn[1]) * 1.7, (bb.mx[0] - bb.mn[0]) * 1.5, 4.2) * (demoOn ? DEMO_ZOOM[dk] || 1.5 : 1);
     const v = { tx:c[0], ty:c[1], tz:c[2], d:size / (2 * Math.tan(st.cam.fov * Math.PI / 360)) };
     focus = { key, v, yaw:vv[0] }; goView(v, vv[0], 0.05);
   }
@@ -217,7 +226,7 @@ const F3 = (() => {
     try { navigator.vibrate && navigator.vibrate(30); } catch (e) {}
   }
   function setMotion(m) { motion = m; if (st && mode === 'body') st.F.setPose(m); }
-  return { mount, setMotion, applyData, cheer, theme, preload: ensure, get motion() { return motion; }, get failed() { return failed; } };
+  return { mount, setMotion, applyData, cheer, theme, demoKind, get F() { return st && st.F; }, preload: ensure, get motion() { return motion; }, get failed() { return failed; } };
 })();
 
 function figCard() {
