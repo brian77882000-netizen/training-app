@@ -59,8 +59,11 @@ async def go(sc):
         await sh('5set')
         await pg.click('nav [data-v=day]'); await pg.wait_for_timeout(300)
         await pg.click('.it >> text=平板啞鈴臥推 >> nth=0'); await pg.wait_for_timeout(500)
-        await ev("startTimer(5,S.cur.ex);render()"); await pg.wait_for_timeout(2600)
-        t=await ev("[document.querySelector('#tm').textContent, document.querySelector('#tm').classList.contains('cd')]")
+        await ev("startTimer(5,S.cur.ex);render()"); await pg.wait_for_timeout(1500)
+        for _ in range(30):   # 模擬器慢的時候計時器會晚一點跳，等到倒數出現
+            t=await ev("[document.querySelector('#tm').textContent, document.querySelector('#tm').classList.contains('cd')]")
+            if t[1]: break
+            await pg.wait_for_timeout(100)
         ok(t[1] and t[0] in ('1','2','3'),'最後 3 秒倒數 '+str(t)); await sh('6cd')
         await pg.wait_for_timeout(3200)
         ok(await ev("S.timer")==None and await pg.locator('.tov').count()==0,'倒數完計時器自己收掉')

@@ -94,7 +94,7 @@ const F3 = (() => {
   function theme() {
     if (!st) return;
     const dark = matchMedia('(prefers-color-scheme: dark)').matches;
-    st.F.setSkin(S.settings['人物皮膚'] || '基礎', dark);
+    st.F.setSkin(S.settings['人物皮膚'] || '基礎', dark, S.settings['肌纖維'] !== '否');
     st.r.setClearColor(new THREE.Color(getComputedStyle(document.body).getPropertyValue('--card').trim() || '#fff'));
     need = true;
   }
