@@ -1,0 +1,41 @@
+# v6.22：動作示範重做（每個動作都有對應的模板、器材、鏡頭）、播 3 次自動縮起來、可以打開／收起
+import os,asyncio,sys
+TEST='file://'+os.path.join(os.path.dirname(os.path.abspath(__file__)),'test.html')
+from playwright.async_api import async_playwright
+R=[]
+def ok(c,m): R.append(('OK ' if c else 'FAIL ')+m); print(R[-1])
+async def go(sc):
+    async with async_playwright() as p:
+        b=await p.chromium.launch(**({'executable_path':'/usr/bin/google-chrome'} if os.path.exists('/usr/bin/google-chrome') else {}),args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'])
+        pg=await b.new_page(viewport={'width':390,'height':844},device_scale_factor=2,color_scheme=sc)
+        errs=[];pg.on('pageerror',lambda e:errs.append(str(e)+' '+str(e.stack)[:300]))
+        ev=pg.evaluate; sh=lambda n:pg.screenshot(path=f'v22d_{sc}_{n}.png')
+        await pg.goto(TEST);await pg.wait_for_timeout(2500)
+        bad=await ev("Object.values(S.ex).map(e=>[e.name,F3.demoKind(e.name)]).filter(([n,k])=>!k||(!FIG3D.DEMO.T[k]&&!['跑步','走路'].includes(k))).map(x=>x.join('→'))")
+        ok(not bad,'每個動作都配到模板 '+str(bad[:5]))
+        ks=await ev("[F3.demoKind('槓鈴立姿划船'),F3.demoKind('直立划船'),F3.demoKind('啞鈴過頭三頭伸展'),F3.demoKind('機械腿部推舉'),F3.demoKind('山羊挺身'),F3.demoKind('跑步機'),F3.demoKind('平板槓鈴臥推')].join()")
+        ok(ks=='槓鈴划船,直立划船,過頭三頭,腿推,山羊挺身,跑步,臥推','動作名稱配對 '+ks)
+        await ev("S.day=today();openEx('啞鈴側平舉')"); await pg.wait_for_timeout(1200)
+        for k in await ev("Object.keys(FIG3D.DEMO.T)"):
+            await ev(f"F3.showDemo({k!r},0.5)")
+        ok(not errs,'所有模板都能播 '+str(errs[:2]))
+        await ev("S.screen='day';render()"); await pg.wait_for_timeout(300)
+        await ev("S.day=today();openEx('平板槓鈴臥推')"); await pg.wait_for_timeout(1500); await sh('1bench')
+        ok(await ev("F3.F.playing")=='示範:臥推','臥推播臥推示範')
+        ok(await pg.locator('.f3slot [data-a=demoClose]').count()==1,'有收起按鈕')
+        await pg.wait_for_timeout(8200)
+        ok(await pg.locator('.f3slot.mini [data-a=demoOpen]').count()==1 and await ev("F3.F.playing")==None,'播 3 次自動縮起來'); await sh('2mini')
+        await ev("render()"); await pg.wait_for_timeout(300)
+        ok(await pg.locator('.f3slot.mini').count()==1,'重畫還是縮著')
+        await pg.click('[data-a=demoOpen]'); await pg.wait_for_timeout(800)
+        ok(await ev("F3.F.playing")=='示範:臥推' and await pg.locator('.f3slot.mini').count()==0,'點了再打開重播')
+        await pg.click('[data-a=demoClose]'); await pg.wait_for_timeout(300)
+        ok(await pg.locator('.f3slot.mini').count()==1 and await ev("F3.F.playing")==None,'按收起就縮起來')
+        await ev("S.screen='day';render()"); await ev("S.day=today();openEx('槓鈴深蹲')"); await pg.wait_for_timeout(900)
+        ok(await ev("F3.F.playing")=='示範:深蹲','換動作又會播')
+        await ev("S.settings['動作示範']='否';S.screen='day';render()"); await ev("S.day=today();openEx('槓鈴硬舉')"); await pg.wait_for_timeout(900)
+        ok(await ev("F3.F.playing")==None and await pg.locator('.f3slot.mini').count()==0,'設定關掉：不播、不縮，只顯示部位')
+        ok(not errs,'沒有錯誤 '+str(errs[:2]))
+        await b.close()
+for sc in (sys.argv[1:] or ['light','dark']): asyncio.run(go(sc))
+print('FAIL' if any(r.startswith('FAIL') for r in R) else 'ALL OK')

@@ -22,11 +22,11 @@ async def go(sc):
         await pg.locator('[data-a=skin][data-v=器材圖]').scroll_into_view_if_needed(); await sh('1set')
         await pg.click('nav [data-v=home]'); await pg.wait_for_timeout(1200); await sh('2home')
         kinds=await ev("['槓鈴深蹲','啞鈴側平舉','坐姿腿彎舉','平板槓鈴臥推','引體向上','捲腹','槓鈴硬舉'].map(n=>F3.demoKind(n)).join()")
-        ok(kinds=='蹲,側平舉,腿彎舉,推,下拉,捲腹,硬舉','動作名稱配對模板 '+kinds)
+        ok(kinds=='深蹲,側平舉,坐姿腿彎舉,臥推,引體向上,捲腹,硬舉','動作名稱配對模板 '+kinds)
         # 記組頁：部位圖在動
         await pg.click('[data-a=train]'); await pg.click('[data-a=freeTrain]'); await pg.click('#pickList >> text=槓鈴深蹲'); await pg.wait_for_timeout(900)
         cv=pg.locator('.f3slot canvas').first; a=await cv.screenshot(); await pg.wait_for_timeout(700); b2=await cv.screenshot()
-        dd=diff(a,b2); ok(dd>0.01 and await ev("F3.F.playing")=='示範:蹲','部位圖跟著做動作（畫面變化 %.3f）'%dd); await sh('3demo')
+        dd=diff(a,b2); ok(dd>0.01 and await ev("F3.F.playing")=='示範:深蹲','部位圖跟著做動作（畫面變化 %.3f）'%dd); await sh('3demo')
         await pg.click('nav [data-v=home]'); await pg.wait_for_timeout(1000)
         ok(await ev("F3.F.playing")==None,'回主畫面動作示範停掉')
         await ev("S.day=today();openEx('槓鈴深蹲')"); await pg.wait_for_timeout(500)

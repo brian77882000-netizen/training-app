@@ -69,6 +69,8 @@ function figState() {
 const F3 = (() => {
   let st = null, loading = null, failed = false, need = true, dataKey = '';
   let pulse = null;
+  const demoMini = {};   // 這次打開 App 已經縮起來的動作示範（動作名稱 → true）
+  const demoOn = name => S.settings['動作示範'] !== '否' && !!demoKind(name);
   let mode = 'body', motion = '站立', yaw = 0, pitch = 0.05, va = null, focus = null, lastScr = '';
   const FULL = { tx:0, ty:0.3, tz:0, d:48 };
   let view = { ...FULL };
@@ -160,6 +162,7 @@ const F3 = (() => {
     if (!need && now - lastT < 31) return;   // 動畫（走路、跑步、動作示範）每秒 30 格；手指拖動時照樣每格都畫
     lastT = now;
     if (st.F.tick(now)) need = true;
+    if (mode === 'focus' && focus && focus.demo && FIG3D.DEMO.times && now - focus.t0 > FIG3D.DEMO.times * ((st.F.demoT && st.F.demoT.period) || FIG3D.DEMO.period) * 1000 + 400) demoFold(focus.name);
     if (pulse) {                                   // 存完一組：練到的肌肉鼓一下
       const k = (now - pulse.t0) / 1100;   // 鼓兩下：先大後小（像心跳／充血）
       const g = pulse.g0.slice(); if (k < 1) g[pulse.i] += k < 0.45 ? 0.34 * Math.sin(Math.PI * k / 0.45) : 0.2 * Math.sin(Math.PI * (k - 0.45) / 0.55);
@@ -185,7 +188,12 @@ const F3 = (() => {
     if (!slot) return;
     if (failed) { slot.innerHTML = '<div class="sub" style="padding:40px 10px;text-align:center">人物需要網路才能載入，連上網路後重新整理就會出現</div>'; return; }
     if (!st) { slot.innerHTML = LP.html(); LP.paint(); ensure(); return; }
+    // 動作示範播完幾次就縮起來（v6.22）：縮起來時只留一條「看動作示範」，點了再打開重播
+    const dm = slot.dataset.mode === 'focus' && demoOn(slot.dataset.ex);
+    slot.classList.toggle('mini', !!(dm && demoMini[slot.dataset.ex]));
+    if (dm && demoMini[slot.dataset.ex]) { slot.innerHTML = `<button class="f3open" data-a="demoOpen" data-v="${esc(slot.dataset.ex)}">▶ 看動作示範</button>`; if (mode === 'focus') { st.F.snap('站立'); mode = 'mini'; focus = null; } return; }
     slot.innerHTML = ''; slot.appendChild(st.canvas);
+    if (dm) slot.insertAdjacentHTML('beforeend', `<button class="f3x" data-a="demoClose" data-v="${esc(slot.dataset.ex)}">收起</button>`);
     const w = slot.clientWidth, h = slot.clientHeight; st.r.setSize(w, h, false); st.cam.aspect = w / h; st.cam.updateProjectionMatrix();
     applyData();
     const m = slot.dataset.mode;
@@ -195,13 +203,50 @@ const F3 = (() => {
     else if (prev !== S.screen) { view = { ...FULL }; yaw = 0; pitch = 0.05; va = null; }   // 從別頁回主畫面：回到原本大小
     need = true;
   }
-  // 動作示範：動作名稱有關鍵字就用對應的模板，沒有就看主要部位
-  const DEMO_KEY = [[/彎舉/, n => /腿/.test(n) ? '腿彎舉' : '彎舉'], [/下壓|臂屈伸|三頭|頸後/, '下壓'], [/側平舉|反向飛鳥|後三角|面拉/, '側平舉'], [/前平舉/, '前平舉'],
-    [/肩推|推舉|過頭/, '肩推'], [/飛鳥|夾胸|蝴蝶/, '飛鳥'], [/臥推|推胸|伏地|挺身|雙槓|胸推/, '推'], [/下拉|引體/, '下拉'], [/划船|划/, '划船'],
-    [/硬舉|早安|RDL|臀推|橋/, '硬舉'], [/深蹲|蹲|腿推|弓箭|分腿|腿伸/, '蹲'], [/提踵|小腿/, '提踵'], [/捲腹|卷腹|仰臥起坐|腹|棒式/, '捲腹']];
-  const DEMO_PART = { 胸:'推', 背:'下拉', 前三角:'肩推', 側三角:'側平舉', 後三角:'側平舉', 二頭:'彎舉', 三頭:'下壓', 前臂:'彎舉', 腹:'捲腹', 股四頭:'蹲', 腿後:'硬舉', 臀:'蹲', 小腿:'提踵' };
-  const DEMO_ZOOM = { 蹲:2.2, 硬舉:2.2, 肩推:1.9, 下拉:1.9, 划船:1.8, 捲腹:1.6, 提踵:1.3 };
-  function demoKind(name) { for (const [re, k] of DEMO_KEY) if (re.test(name)) return typeof k === 'function' ? k(name) : k; return DEMO_PART[exOf(name).primary] || null; }
+  // 動作示範：動作名稱有關鍵字就用對應的模板（由上往下第一個符合的），沒有就看主要部位；有氧播跑步／走路
+  const DEMO_KEY = [
+    [/反向腕彎舉/, '反向腕彎舉'], [/腕彎舉/, '腕彎舉'], [/握力|前臂訓練/, '握力'],
+    [/腿彎舉/, n => /俯臥|趴/.test(n) ? '俯臥腿彎舉' : '坐姿腿彎舉'],
+    [/槌|錘/, '槌式彎舉'], [/上斜.*彎舉/, '上斜彎舉'], [/牧師|集中|機械二頭/, '牧師椅彎舉'], [/貝氏/, '貝氏彎舉'], [/滑輪.*彎舉|繩索.*彎舉/, '滑輪彎舉'], [/槓.*彎舉/, '槓鈴彎舉'], [/彎舉/, '彎舉'],
+    [/過頭|頸後/, n => /滑輪|繩索/.test(n) ? '滑輪過頭三頭' : /三頭/.test(n) ? '過頭三頭' : '啞鈴肩推'],
+    [/仰臥三頭|碎顱/, '仰臥三頭'], [/三頭屈伸|三頭後踢|俯身臂屈伸/, '三頭後踢'], [/單手.*下壓/, '單手下壓'], [/下壓/, '三頭下壓'],
+    [/窄握/, n => /啞鈴/.test(n) ? '啞鈴窄推' : '窄推'], [/機械雙槓/, '機械雙槓'], [/雙槓/, '雙槓'],
+    [/山羊挺身|背伸/, '山羊挺身'], [/伏地挺身|俯地挺身/, '伏地挺身'], [/內旋/, '站姿夾胸'],
+    [/上斜反向飛鳥|俯身.*飛鳥/, '俯身反向飛鳥'], [/機械反向飛鳥/, '機械反向飛鳥'], [/後三角|反向飛鳥/, '滑輪反向飛鳥'], [/面拉/, '面拉'], [/呂小軍/, '側平舉'],
+    [/滑輪.*飛鳥|繩索.*飛鳥|夾胸/, '滑輪飛鳥'], [/上斜.*飛鳥/, '上斜飛鳥'], [/啞鈴飛鳥/, '啞鈴飛鳥'], [/飛鳥|蝴蝶/, '機械飛鳥'],
+    [/腿部推舉|腿推|倒蹬/, '腿推'],
+    [/阿諾/, '阿諾肩推'], [/軍式/, '軍式推舉'], [/史密斯肩推/, '史密斯肩推'], [/機械.*肩|肩部推舉/, '機械肩推'], [/肩推|推舉/, '啞鈴肩推'],
+    [/機械.*臥推|機械.*推胸|推胸機/, n => /上斜/.test(n) ? '機械上斜推' : '機械推胸'],
+    [/上斜.*推/, n => /啞鈴/.test(n) ? '上斜啞鈴推' : '上斜推'], [/下斜.*推/, '下斜推'], [/啞鈴.*臥推/, '啞鈴臥推'], [/臥推|推胸/, '臥推'],
+    [/側平舉/, n => /滑輪|繩索/.test(n) ? '滑輪側平舉' : /機械/.test(n) ? '機械側平舉' : /坐姿/.test(n) ? '坐姿側平舉' : '側平舉'],
+    [/前平舉|前舉/, n => /槓片/.test(n) ? '槓片前平舉' : '前平舉'],
+    [/直立划船|直立上拉/, '直立划船'], [/聳肩/, '聳肩'],
+    [/直臂下拉/, '直臂下拉'], [/反手引體/, '反手引體'], [/引體/, '引體向上'], [/站姿.*下拉/, '站姿下拉'], [/下拉/, '下拉'],
+    [/坐姿.*划船|機械.*划船|滑輪.*划船|繩索.*划船/, '坐姿划船'], [/單手.*啞鈴.*划船|單手啞鈴划船/, '單手划船'], [/啞鈴.*划船/, '啞鈴划船'], [/划船|T槓/, '槓鈴划船'],
+    [/前蹲/, '前蹲舉'], [/高腳杯/, '高腳杯深蹲'], [/哈克/, '哈克深蹲'], [/跨步|弓箭|分腿|保加利亞|登階/, '跨步蹲'], [/股四頭屈伸|腿伸/, '腿伸'], [/蹲/, '深蹲'],
+    [/相撲/, '相撲硬舉'], [/羅馬尼亞|RDL|早安|直腿硬舉/, n => /啞鈴/.test(n) ? '啞鈴羅馬尼亞' : '羅馬尼亞硬舉'], [/硬舉/, '硬舉'], [/臀推|臀橋|橋/, '臀推'],
+    [/後踢/, '腿後踢'], [/外展/, '腿外展'], [/內收/, '腿內收'],
+    [/坐姿提踵/, '坐姿提踵'], [/提踵/, '提踵'],
+    [/單槓抬腿|懸垂.*抬腿|吊.*抬腿/, '單槓抬腿'], [/抬腿/, '撐體抬腿'], [/腳踏車/, '空中腳踏車'], [/轉體/, '轉體'], [/健腹輪/, '健腹輪'],
+    [/繩索.*捲腹|跪姿捲腹/, '跪姿捲腹'], [/機械.*腹|腹部屈體/, '機械捲腹'], [/槓片屈體|槓片捲腹/, '槓片捲腹'], [/捲腹|卷腹|仰臥起坐|屈體/, '捲腹'], [/棒式|平板支撐/, '棒式']];
+  const DEMO_PART = { 胸:'臥推', 背:'下拉', 前三角:'啞鈴肩推', 側三角:'側平舉', 後三角:'機械反向飛鳥', 二頭:'彎舉', 三頭:'三頭下壓', 前臂:'腕彎舉', 腹:'捲腹', 股四頭:'深蹲', 腿後:'羅馬尼亞硬舉', 臀:'臀推', 小腿:'提踵' };
+  function demoKind(name) {
+    const e = exOf(name);
+    if (e.group === '有氧') return /走|健走|爬坡/.test(name) ? '走路' : '跑步';
+    for (const [re, k] of DEMO_KEY) if (re.test(name)) return typeof k === 'function' ? k(name) : k;
+    return DEMO_PART[e.primary] || null;
+  }
+  // 動作示範的鏡頭：照模板的角度（cam＝[繞身體轉幾弧度, 俯角]），框住整個動作過程
+  function demoView() {
+    const DB = st.F.demoBox, DT = st.F.demoT; if (!DB || !DT) return null;
+    const yw = DT.cam ? DT.cam[0] : 0, pt = DT.cam ? DT.cam[1] : 0.05, c = [0, 1, 2].map(a => (DB.mn[a] + DB.mx[a]) / 2);
+    const ex = Math.abs((DB.mx[0] - DB.mn[0]) * Math.cos(yw)) + Math.abs((DB.mx[2] - DB.mn[2]) * Math.sin(yw));
+    const ey = (DB.mx[1] - DB.mn[1]) * Math.cos(pt) + (Math.abs((DB.mx[2] - DB.mn[2]) * Math.cos(yw)) + Math.abs((DB.mx[0] - DB.mn[0]) * Math.sin(yw))) * Math.sin(pt);
+    const asp = st.cam.aspect || 1.6, size = Math.max(ey, ex / asp) * 1.1 / (DT.zoom || 1);
+    return { v:{ tx:c[0], ty:c[1] + (DT.at || 0), tz:c[2], d:size / (2 * Math.tan(st.cam.fov * Math.PI / 360)) }, yaw:yw, pitch:pt };
+  }
+  // 測試用：直接播某個模板
+  function showDemo(kind, fix) { if (!st) return false; st.F.snap('站立'); if (!st.F.demo(kind, fix)) return false; const dv = demoView(); if (dv) { view = { ...dv.v }; yaw = dv.yaw; pitch = dv.pitch; va = null; } need = true; return true; }
   function setFocus(name) {
     const e = exOf(name), sec = (e.secondary || '').split(',').map(s => s.trim()).filter(Boolean);
     const key = name + '|' + e.primary + '|' + sec.join(',');
@@ -209,9 +254,12 @@ const F3 = (() => {
     mode = 'focus'; st.F.snap('站立');
     const dk = S.settings['動作示範'] === '否' ? null : demoKind(name), demoOn = dk && st.F.demo && st.F.demo(dk);
     st.F.U.shade.value = PARTS.map(p => p === e.primary ? 1 : sec.includes(p) ? 0.38 : 0);
+    const dv = demoOn && demoView();
+    if (dv) { focus = { key, v:dv.v, yaw:dv.yaw, demo:dk, name, t0:performance.now() }; goView(dv.v, dv.yaw, dv.pitch); return; }
+    if (demoOn) focus = { key, v:FULL, yaw:0, demo:dk, name, t0:performance.now() };
     const vv = VIEW[e.primary] || [0, 0], bb = st.F.bbox([e.primary], vv[1] ? 1 : 0);
     if (!bb) { focus = { key, v:FULL, yaw:0 }; goView(FULL, 0, 0.05); return; }
-    const c = [0, 1, 2].map(a => (bb.mn[a] + bb.mx[a]) / 2), size = Math.max((bb.mx[1] - bb.mn[1]) * 1.7, (bb.mx[0] - bb.mn[0]) * 1.5, 4.2) * (demoOn ? DEMO_ZOOM[dk] || 1.5 : 1);
+    const c = [0, 1, 2].map(a => (bb.mn[a] + bb.mx[a]) / 2), size = Math.max((bb.mx[1] - bb.mn[1]) * 1.7, (bb.mx[0] - bb.mn[0]) * 1.5, 4.2) * (demoOn ? 1.5 : 1);
     const v = { tx:c[0], ty:c[1], tz:c[2], d:size / (2 * Math.tan(st.cam.fov * Math.PI / 360)) };
     focus = { key, v, yaw:vv[0] }; goView(v, vv[0], 0.05);
   }
@@ -228,8 +276,11 @@ const F3 = (() => {
     if (st && i >= 0) { pulse = { i, t0:performance.now(), g0:(pulse ? pulse.g0 : st.F.U.grow.value).slice() }; need = true; }
     try { navigator.vibrate && navigator.vibrate(30); } catch (e) {}
   }
+  // 收起／打開動作示範
+  function demoFold(name) { demoMini[name] = true; if (st) st.F.snap('站立'); focus = null; mode = 'mini'; document.querySelectorAll('.f3slot').forEach(sl => { if (sl.dataset.ex === name) { sl.classList.add('mini'); sl.innerHTML = `<button class="f3open" data-a="demoOpen" data-v="${esc(name)}">▶ 看動作示範</button>`; } }); }
+  function demoUnfold(name) { delete demoMini[name]; focus = null; mode = 'mini'; }
   function setMotion(m) { motion = m; if (st && mode === 'body') st.F.setPose(m); }
-  return { mount, setMotion, applyData, cheer, theme, demoKind, get F() { return st && st.F; }, preload: ensure, get motion() { return motion; }, get failed() { return failed; } };
+  return { mount, setMotion, applyData, cheer, theme, demoKind, showDemo, demoFold, demoUnfold, demoMini, look:(tx, ty, tz, d, yw, pt) => { view = { tx, ty, tz, d }; yaw = yw; pitch = pt; va = null; need = true; }, get F() { return st && st.F; }, preload: ensure, get motion() { return motion; }, get failed() { return failed; } };
 })();
 
 function figCard() {
