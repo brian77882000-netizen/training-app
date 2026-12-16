@@ -267,7 +267,7 @@ const MD = (() => {
 
 /* ───── 基本資料 ───── */
 const 部位 = ['胸','背','前三角','側三角','後三角','二頭','三頭','前臂','腹','股四頭','腿後','臀','小腿'];
-const 版本 = '6.22（12/16 動作示範重做、一天多場）';
+const 版本 = '6.23（12/16 動作示範肩膀跟著手臂動）';
 const 分類 = ['胸','背','肩','手臂','腿','核心','有氧'];
 const 分類色 = {'胸':'#D85A30','背':'#7F77DD','肩':'#BA7517','手臂':'#D4537E','腿':'#1D9E75','核心':'#888780','有氧':'#378ADD'};
 const 器材表 = {'插片機械':['整台','單邊'],'槓片機械':['單邊','兩邊合計'],'槓鈴':['含槓','不含槓'],'史密斯':['不含槓','含槓'],'啞鈴':['每顆','兩顆合計'],'繩索':['整台','單邊'],'自體重':['自體重','加重','輔助']};
@@ -1172,7 +1172,7 @@ const FIG_DEMO = (() => {
   T.轉體 = { cam:[0.4, 0.35], eq:'handle', period:3.2, f:(s, a) => [['rot','hip','x',-40], ['dir','thigh',[0.15,0.55,0.83]], ['dir','shin',[0.05,-0.3,0.95]], ['rot','spine','y',30 * a], ['bdir','uarm',[0.3,-0.5,0.8]], ['bdir','farm',[-0.75,0.3,0.6]], ['bpalm',[-1,0,0]]] };
   T.健腹輪 = { cam:[1.5, 0.15], eq:'handle', f:s => [['dir','thigh',V([0.12,-1,0.1],[0.12,-0.55,-0.83],s)], ['dir','shin',[0.05,-0.05,-1]], ['dir','foot',[0.05,-0.3,-1]], ['rot','hip','x',V([70],[82],s)[0]], ['dir','uarm',V([0.15,-1,0.15],[0.12,-0.3,1],s)], ['dir','farm',V([0.15,-1,0.15],[0.12,-0.3,1],s)], ['palm',[0,-1,0]]] };
   T.棒式 = { cam:[1.4, 0.2], grip:0.5, f:s => [['body','x',V([88],[85],s)[0]], ['dir','uarm',[0.15,-1,0]], ['dir','farm',[-0.1,0,1]], ['palm',[0,-1,0]]] };
-  return { period:2.4, times:3, palmSign:-1, thumbDeg:40, T };   // times＝播幾次就自動縮起來（0＝一直播）
+  return { period:2.4, times:3, palmSign:-1, thumbDeg:40, sh:{ from:40, up:0.3, max:36, fwd:14, back:12, part:0.4 }, T };   // sh＝肩帶跟手臂連動（度）   // times＝播幾次就自動縮起來（0＝一直播）
 })();
 const FIG_SKINS = {
   // light／dark：淺色、深色模式的顏色。paper＝底色、ink＝線、accent＝練得多的部位、rim＝邊緣反光
@@ -1605,6 +1605,7 @@ const FIG3D = (() => {
       const seg = { clav:hv(R.uarm).sub(hv(R.clav)), uarm:hv(R.farm).sub(hv(R.uarm)), farm:hv(R.hand).sub(hv(R.farm)), hand:hv(mid).sub(hv(R.hand)),
         thigh:hv(R.shin).sub(hv(R.thigh)), shin:hv(R.foot).sub(hv(R.shin)), foot:hv(toe).sub(hv(R.foot)) };
       JR = { seg }; for (const k in R) JR[k] = [R[k], sideOf(R[k])];
+      JR.sh = [bones[R.uarm].p, sideOf(bones[R.uarm].p)];   // 肩頭骨（上臂的上一節）
       JR.root = [0]; JR.hip = [bones.findIndex(b => b.g === 0 && b.p === 0 && Math.abs(b.h[0]) < 1e-3 && b.h[1] > 0.2 && b.h[1] < 0.6)];
       JR.spine = core.filter(i => bones[i].h[1] > 1 && bones[i].h[1] < 2.6); JR.neck = neck; JR.chest = core.filter(i => bones[i].h[1] > 3).pop();
       // 手：指節軸（食指根→小指根）、手掌朝向（FIG_DEMO.palmSign 決定正負）；握拳要彎的指節（每指 3 節）
@@ -1641,9 +1642,30 @@ const FIG3D = (() => {
       if (palmT) J.farm.forEach((bi, s) => add(bi, { k:'palm', v:s ? MX(palmT.v) : palmT.v.clone(), body:palmT.body, L:s === 1 }));
       const hands = new Set(J.hand), fingL = new Map(J.fing.map(([i, d]) => [i, d])), thumbL = new Map(J.thumb.map(([i, d]) => [i, d]));
       const chg = i => Gn[i].clone().multiply(Gs[i].clone().invert());   // 這根骨頭從站姿轉了多少
+      // 肩帶連動（v6.23）：看上臂這格要指向哪（換成身體座標），抬過 FIG_DEMO.sh.from 度後鎖骨跟著抬（比例 up）、
+      // 手往前（推、夾胸）鎖骨往前送、手往後（划船、下拉收尾）往後夾。模板自己轉了鎖骨（聳肩）就不自動。
+      function shoulder(L, G) {
+        const ua = J.uarm[L ? 1 : 0], o = (per.get(ua) || []).find(o => o.k === 'dir' || o.k === 'bdir'); if (!o) return G;
+        const body = chg(J.chest), d = o.v.clone().normalize(); if (o.k === 'dir') d.applyQuaternion(body.clone().invert());
+        if (L) d.x = -d.x;   // 換成右邊來算
+        const S = FIG_DEMO.sh, el = Math.acos(Math.max(-1, Math.min(1, -d.y))) * 180 / Math.PI;
+        const up = Math.min(S.max, Math.max(0, el - S.from) * S.up), fw = Math.max(-1, Math.min(1, d.z)) * (d.z > 0 ? S.fwd : S.back);
+        const az = AX.z.clone().applyQuaternion(body), ay = AX.y.clone().applyQuaternion(body), k = L ? -1 : 1;
+        return qAx(ay, -k * fw).multiply(qAx(az, k * up)).multiply(G);
+      }
+      function shPart(L, i, G) {
+        const ua = J.uarm[L ? 1 : 0], o = (per.get(ua) || []).find(o => o.k === 'dir' || o.k === 'bdir'); if (!o) return G;
+        const t = o.v.clone().normalize(); if (o.k === 'bdir') t.applyQuaternion(chg(J.chest)).normalize();
+        const d0 = L ? MX(J.seg.uarm) : J.seg.uarm.clone(), cur = d0.applyQuaternion(G.clone().multiply(Gs[i].clone().invert()).multiply(Gs[ua])).normalize();
+        return new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(cur, t), FIG_DEMO.sh.part).multiply(G);
+      }
       for (let i = 0; i < nb; i++) {
         const p = bones[i].p;
         let G = p >= 0 ? Gn[p].clone().multiply(Gs[p].clone().invert()).multiply(Gs[i]) : Gs[i].clone();   // 先跟著上一節走
+        const cs = J.clav.indexOf(i);
+        if (cs >= 0 && !(per.get(i) || []).length) G = shoulder(cs === 1, G);
+        const ps = J.sh.indexOf(i);
+        if (ps >= 0 && !(per.get(i) || []).length) G = shPart(ps === 1, i, G);   // 肩頭（三角肌那塊）分一部分手臂的轉動，不會留在原地   // 肩帶跟著手臂：抬手肩膀跟著上來、往前推肩膀往前送、往後拉肩胛往後夾
         for (const o of per.get(i) || []) {
           if (o.k === 'rot') G = qAx(o.ax, o.deg).multiply(G);
           else if (o.k === 'dir' || o.k === 'bdir' || o.k === 'keep') {
