@@ -81,6 +81,7 @@ input.txt,select.txt{width:100%;font:inherit;padding:9px 10px;border:1px solid v
 @keyframes dmg{0%{opacity:0;transform:translate(-50%,8px) scale(.4)}12%{opacity:1;transform:translate(-50%,-26px) scale(1.3)}24%{transform:translate(-50%,-12px) scale(1)}32%{transform:translate(-50%,-18px) scale(1)}42%{transform:translate(-50%,-14px)}75%{opacity:1;transform:translate(-50%,-30px)}100%{opacity:0;transform:translate(-50%,-46px)}}
 .tov{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:18;display:flex;align-items:center;justify-content:center;padding:14px}
 .tbox{background:var(--card);color:var(--tx);border-radius:18px;width:100%;max-width:400px;padding:12px 14px 14px;box-shadow:0 10px 34px rgba(0,0,0,.4);max-height:92vh;overflow:auto}
+.tbtns .btn{flex:1 1 0;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-left:6px;padding-right:6px}
 .tbox .f3slot.focus{height:min(210px,28vh);margin-top:0}
 .tbody{text-align:center;opacity:0;animation:tin .35s ease forwards}
 @keyframes tin{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
@@ -273,7 +274,7 @@ const pad = n => ('0' + n).slice(-2);
 const ymd = d => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
 // 跨午夜：凌晨 4 點前、前一天有紀錄而且還沒結算，就還算前一天（時間寫成 24:30 這樣接下去，排序、算分鐘都對）
 const lateDay = d => { if (d.getHours() >= 4 || typeof S === 'undefined' || !S.logs || !S.sessions) return null;
-  const y = ymd(new Date(d.getTime() - 864e5)), se = S.sessions.find(x => x.date === y);
+  const y = ymd(new Date(d.getTime() - 864e5)), se = S.sessions.filter(x => x.date === y).sort((a, b) => (b.n || 1) - (a.n || 1))[0];
   return S.logs.some(l => l.date === y) && !(se && se.end) ? y : null; };
 const today = () => { const d = new Date(); return lateDay(d) || ymd(d); };
 const hm = () => { const d = new Date(); return pad(d.getHours() + (lateDay(d) ? 24 : 0)) + ':' + pad(d.getMinutes()); };
@@ -380,7 +381,7 @@ function applyData(d) {
   ls.get('tl_oq', []).forEach(it => {
     try {
       if (it.fn === 'api_saveSetting') S.settings[it.args[0]] = String(it.args[1]);
-      else if (it.fn === 'api_saveSession') { const o = JSON.parse(it.args[0]), cur = S.sessions.find(x => x.date === o.date); if (cur) Object.assign(cur, o); else S.sessions.push(Object.assign({ start:'', end:'' }, o)); }
+      else if (it.fn === 'api_saveSession') { const o = JSON.parse(it.args[0]), cur = S.sessions.find(x => x.date === o.date && (x.n || 1) === (o.n || 1)); if (cur) Object.assign(cur, o); else S.sessions.push(Object.assign({ start:'', end:'' }, o)); }
       else if (it.fn === 'api_saveBody') { S.body.push(JSON.parse(it.args[0])); S.body.sort((x, y) => x.date < y.date ? -1 : x.date > y.date ? 1 : 0); }
       else if (it.fn === 'api_saveTest') S.tests.push(JSON.parse(it.args[0]));
       else if (it.fn === 'api_editBody' || it.fn === 'api_editTest') {   // 還沒送出的修改／刪除先套上去
@@ -1698,30 +1699,66 @@ function render() {
 }
 const DAY = () => S.day || today();
 const dayLabel = d => { const t = today(); const w = '日一二三四五六'[new Date(d + 'T00:00:00').getDay()]; return d === t ? `今天 ${d.slice(5).replace('-', '/')}（${w}）` : d === addDays(t, -1) ? `昨天 ${d.slice(5).replace('-', '/')}（${w}）` : `${d.replace(/-/g, '/')}（${w}）`; };
-function sessionOf(d) { return S.sessions.find(x => x.date === d); }
+// 場次（v6.22 起一天可以多場）：紀錄之間隔超過「自動結算分鐘」就分成下一場（例如早上跑步、下午重訓）
+// 場次分頁每場一列（n＝第幾場）：記按開始的時間、結算時間、手動改的時間（備註「手動」＝改過開始、「手動結束」＝改過結束）
+const autoMin = () => Number(S.settings['自動結算分鐘'] || 20);
+function sessRow(d, n) { return S.sessions.find(x => x.date === d && (x.n || 1) === n); }
+function daySess(d) {
+  const lim = autoMin(), G = [];
+  dayLogs(d).slice().sort((a, b) => logStartT(a) < logStartT(b) ? -1 : logStartT(a) > logStartT(b) ? 1 : 0).forEach(l => {
+    const g = G[G.length - 1], s0 = logStartT(l);
+    if (g && mins(g.lastT, s0) <= lim) { g.logs.push(l); if (l.time > g.lastT) g.lastT = l.time; }
+    else G.push({ logs:[l], firstT:s0, lastT:l.time });
+  });
+  const isT = d === today();
+  G.forEach((g, i) => {
+    const n = i + 1, r = sessRow(d, n) || {}, last = i === G.length - 1;
+    g.n = n;
+    // 開始：改過就照用；按了開始、沒隔太久才記第一組，就從按開始算；不然從第一組算
+    g.start = (/手動(?!結束)/.test(r.note || '') && r.start) || (r.start && r.start <= g.firstT && mins(r.start, g.firstT) <= lim && (i === 0 || r.start >= G[i - 1].lastT)) ? r.start : g.firstT;
+    // 結束：改過就照用；有結算時間就用（不能跨到下一場）；今天最後一場還沒結算＝還在練；不然用最後一組
+    g.end = /手動結束/.test(r.note || '') && r.end ? r.end : r.end && r.end >= g.lastT && (last || r.end <= G[i + 1].firstT) ? r.end : last && isT ? '' : g.lastT;
+    g.cardio = g.logs.every(l => l.type === '有氧');
+  });
+  // 今天按了開始還沒記：多一場空的（過了自動結算的時間就當作沒開始）
+  if (isT) { const n = G.length + 1, r = sessRow(d, n), prev = G[G.length - 1];
+    if (r && r.start && !r.end && mins(r.start, hm()) < lim && (!prev || r.start >= prev.lastT)) G.push({ n, logs:[], start:r.start, end:'', firstT:r.start, lastT:r.start, cardio:false }); }
+  return G;
+}
+function curSess(d) { const G = daySess(d); return G.length ? G[G.length - 1] : null; }
+function sessionOf(d) { const g = curSess(d); return g ? Object.assign({}, sessRow(d, g.n) || {}, { start:g.start, end:g.end }) : null; }
 function saveSession(o) {
-  const cur = sessionOf(o.date); if (cur) Object.assign(cur, o); else S.sessions.push(Object.assign({ start:'', end:'' }, o));
+  o.n = o.n || 1;
+  const cur = sessRow(o.date, o.n); if (cur) Object.assign(cur, o); else S.sessions.push(Object.assign({ start:'', end:'' }, o));
   sendQ('api_saveSession', [JSON.stringify(o)]);
 }
-// 那天幾點開始：先看記下來的開始時間，沒有就用第一組的時間
-function startOf(d) {
-  const s = sessionOf(d), L = dayLogs(d);
-  if (s && s.start && /手動/.test(s.note || '')) return s.start;     // 自己改過的開始時間，照用
-  // 按了開始卻沒記任何一組：過了自動結算的時間就當作沒開始
-  if (!L.length && (d !== today() || !s || !s.start || mins(s.start, hm()) >= Number(S.settings['自動結算分鐘'] || 20))) return null;
-  const first = L.length ? L.map(logStartT).sort()[0] : null;
-  // 開始時間比第一組早太多（按了開始卻隔很久才記），就從第一組算
-  if (s && s.start && first && mins(s.start, first) > Number(S.settings['自動結算分鐘'] || 20)) return first;
-  if (s && s.start && first && first < s.start) return first;     // 先跑完才按開始：從跑步開始算
-  return (s && s.start) || first;
+// 現在這場幾點開始（沒有就 null）
+function startOf(d) { const g = curSess(d); return g ? g.start : null; }
+// 按「開始訓練」：今天還沒開始、或上一場已經結束很久，就開新的一場
+function startSess() {
+  const t = today(); autoEnd(true);
+  const g = curSess(t), lim = autoMin();
+  if (g && !g.end) return;
+  if (g && g.end && mins(g.end, hm()) <= lim) return;
+  const n = daySess(t).length + 1; saveSession({ date:t, n, start:hm(), end:'' });
 }
-const tIn = (k, v) => `<input type="time" class="tin" data-se="${k}" value="${v}">`;
+// 今天記了一組之後：這組屬於哪一場，那場還沒有列就補一列；結算後沒隔多久又記，就接著算
+function sessAfterLog(t, s) {
+  const g = daySess(t).find(x => x.logs.some(l => l.id === s.id)); if (!g) return;
+  const r = sessRow(t, g.n);
+  if (!r) saveSession({ date:t, n:g.n, start:g.start, end:'' });
+  else if (r.end && !/手動結束/.test(r.note || '') && s.time > r.end) saveSession({ date:t, n:g.n, end:'' });
+}
+const tIn = (k, v, n) => `<input type="time" class="tin" data-se="${k}" data-n="${n || 1}" value="${v}">`;
 function startLine(d) {
-  const st = startOf(d); if (!st) return '';
-  const s = sessionOf(d), L = dayLogs(d), lastT = L.length ? L.map(l => l.time).sort().pop() : st;
-  if (d === today() && !(s && s.end)) return `<div class="startline">${tIn('start', st)} <span class="sub">開始</span><div>已 <b id="sessclk">${mins(st, hm())}</b> 分鐘</div><div class="sub" style="font-size:calc(12px * var(--fs))">${S.settings['自動結算分鐘'] || 20} 分鐘沒有新紀錄會自動結算</div></div>`;
-  const end = (s && s.end) || lastT;
-  return `<div class="startline">${tIn('start', st)} <span class="sub">到</span> ${tIn('end', end)}<div>共 <b>${mins(st, end)}</b> 分鐘</div><div class="sub" style="font-size:calc(12px * var(--fs))">${s && s.end && d === today() ? '已結算，再加組會自動接著算；' : ''}時間可以點一下修改</div></div>`;
+  const G = daySess(d); if (!G.length) return '';
+  const multi = G.length > 1, lim = autoMin();
+  return G.map((g, i) => {
+    const lab = multi ? `<span class="sub">第 ${g.n} 場${g.logs.length ? (g.cardio ? '・有氧' : '') : ''}</span> ` : '';
+    if (d === today() && !g.end && i === G.length - 1) return `<div class="startline">${lab}${tIn('start', g.start, g.n)} <span class="sub">開始</span><div>已 <b id="sessclk">${mins(g.start, hm())}</b> 分鐘</div><div class="sub" style="font-size:calc(12px * var(--fs))">${lim} 分鐘沒有新紀錄會自動結算</div></div>`;
+    const end = g.end || g.lastT;
+    return `<div class="startline">${lab}${tIn('start', g.start, g.n)} <span class="sub">到</span> ${tIn('end', end, g.n)}<div>共 <b>${mins(g.start, end)}</b> 分鐘</div>${i === G.length - 1 ? `<div class="sub" style="font-size:calc(12px * var(--fs))">${g.end && d === today() ? '已結算，再加組會自動接著算；' : ''}時間可以點一下修改${multi ? '' : `；隔 ${lim} 分鐘以上再練會分成下一場`}</div>` : ''}</div>`;
+  }).join('');
 }
 // 主畫面的月曆：點日期就打開那天的訓練
 function calHTML() {
@@ -1767,9 +1804,10 @@ function vDay() {
     }).join('') + `</div>`;
   } else if (!planOn()) h += `<div class="card sub" style="margin-top:10px;text-align:center">${d === today() ? '今天還沒開始' : '這天沒有紀錄，可以補記'}</div>`;
   const useTpl = d === today() && S.tpls.some(t => t.items.some(x => x.on));
+  const wt = sm && sm.L.some(l => l.type !== '有氧');   // 有重訓紀錄（只有跑步的話照樣可以選範本）
   if (planOn()) { const j = planNextIdx(); if (j >= 0) h += `<button class="btn pri" data-a="planNext" style="margin-top:10px">${sm ? '下一個' : '開始'}：${esc(S.plan.items[j].ex)}</button>`; }
-  else h += `<button class="btn pri" data-a="go" data-v="${!sm && useTpl ? 'tplpick' : 'pick'}" style="margin-top:10px">${sm ? '加動作' : d === today() ? '開始訓練' : '補記動作'}</button>`;
-  if (sm && useTpl && !planOn()) h += `<button class="btn" data-a="go" data-v="tplpick" style="margin-top:8px">改用範本</button>`;
+  else h += `<button class="btn pri" data-a="go" data-v="${!wt && useTpl ? 'tplpick' : 'pick'}" style="margin-top:10px">${wt ? '加動作' : sm && d === today() ? '開始重訓' : d === today() ? '開始訓練' : '補記動作'}</button>`;
+  if (wt && useTpl && !planOn()) h += `<button class="btn" data-a="go" data-v="tplpick" style="margin-top:8px">改用範本</button>`;
   if (sm) h += d === today() ? `<button class="btn fin" data-a="go" data-v="summary" style="margin-top:10px">✓ 結束訓練</button>` : `<button class="btn" data-a="go" data-v="summary" style="margin-top:8px">看這天的摘要</button>`;
   if (!sm && d === today()) { const last = S.logs.filter(l => l.date < d); if (last.length) { const ld = last[last.length - 1].date; h += `<div class="sec" style="text-align:center">上次訓練：${ld.replace(/-/g, '/')}（${daysBetween(ld, d)} 天前）</div>`; } }
   return h;
@@ -1880,7 +1918,7 @@ function planDoneEx(ex) { const x = planItemOf(ex); return !!(x && planProg(x).d
 function startPlan(t) {
   S.plan = { tpl:t.name, date:today(), items:t.items.filter(x => x.on).map(cleanItem), changed:false, ssIds:{} };
   savePlan(); tplNote(t.name);
-  if (!startOf(today())) saveSession({ date:today(), start:hm() });
+  startSess();
 }
 function planChanged() { S.plan.changed = true; savePlan(); }
 function planReplace(oldEx, name) { const x = planItemOf(oldEx); if (x && oldEx !== name) { x.ex = name; planChanged(); } }
@@ -2051,17 +2089,17 @@ function tplAction(a, v, k) {
     case 'train': {
       const t = today(), hasPlan = S.plan && S.plan.date === t;
       S.day = t; S.hints = [];
-      S.screen = !hasPlan && !dayLogs(t).length && ls.get('tl_free', '') !== t && S.tpls.some(x => x.items.some(y => y.on)) ? 'tplpick' : 'day';
+      S.screen = !hasPlan && !dayLogs(t).some(l => l.type !== '有氧') && ls.get('tl_free', '') !== t && S.tpls.some(x => x.items.some(y => y.on)) ? 'tplpick' : 'day';
       render(); window.scrollTo(0, 0); return true;
     }
     case 'usePlan': { const t = S.tpls[i]; if (!t) return true; startPlan(t); S.day = today(); S.screen = 'day'; render(); window.scrollTo(0, 0); return true; }
     case 'usePlanAdv': { const t = S.tpls[i]; if (!t) return true; const A = tplAdvice(t); startPlan(t);
       A.forEach(a => { const x = S.plan.items.find(y => y.ex === a.ex); if (x) x.sets = (x.sets || 0) + a.add; }); if (A.length) planChanged();
       S.day = today(); S.screen = 'day'; render(); window.scrollTo(0, 0); toast('已照建議加組數'); return true; }
-    case 'quickRun': ls.set('tl_free', today()); S.plan = null; savePlan(); S.day = today(); if (!startOf(today())) saveSession({ date:today(), start:hm() }); openEx(v); return true;
+    case 'quickRun': S.day = today(); startSess(); openEx(v); return true;
     case 'planEqSort': S.plan.items = eqSort(S.plan.items); planChanged(); toast('已把同器材的動作排在一起'); render(); return true;
     case 'teEqSort': S.te.items = eqSort(S.te.items); toast('已排好，記得按儲存'); render(); return true;
-    case 'freeTrain': ls.set('tl_free', today()); S.plan = null; savePlan(); S.day = today(); if (!startOf(today())) saveSession({ date:today(), start:hm() }); S.screen = 'pick'; render(); window.scrollTo(0, 0); return true;
+    case 'freeTrain': ls.set('tl_free', today()); S.plan = null; savePlan(); S.day = today(); startSess(); S.screen = 'pick'; render(); window.scrollTo(0, 0); return true;
     case 'planDrop': S.plan = null; savePlan(); ls.set('tl_free', today()); render(); return true;
     case 'planOpen': planOpen(i); return true;
     case 'planNext': { const j = planNextIdx(); if (j >= 0) planOpen(j); else { S.screen = 'day'; render(); } return true; }
@@ -2159,7 +2197,7 @@ function restBar() {
   <div class="row" style="gap:8px;justify-content:center"><button class="chip bigc" style="width:84px" data-a="rest" data-v="-15">−15 秒</button><button class="chip bigc" style="width:84px" data-a="rest" data-v="15">+15 秒</button></div>
   ${S.hints.map(h => `<div class="hint ${h[0]}">${esc(h[1])}</div>`).join('')}
   <button class="btn pri" data-a="restGo" style="margin-top:10px;height:54px;font-size:calc(17px * var(--fs))">開始下一組</button>
-  <div class="row" style="gap:8px;margin-top:8px"><button class="btn" data-a="tMin">縮小・修改紀錄</button><button class="btn" data-a="change">換動作</button></div>${nextBtn}
+  <div class="row tbtns" style="gap:8px;margin-top:8px"><button class="btn" data-a="tMin">縮小・改紀錄</button><button class="btn" data-a="change">換動作</button></div>${nextBtn}
   </div></div></div>`;
 }
 // 超級組結束、或 A 存完就不做了：休息從上一組存完開始算，不會因為切換就沒了
@@ -2271,12 +2309,11 @@ function saveCardio() {
     s = { id:uid(), date:t, time:tm, session:t, ex:c.ex, eq:c.eq || '有氧', alg:c.alg || '距離', idx:S.logs.filter(l => l.ex === c.ex && l.date === t).length + 1, type:'有氧', w:c.km || null, r:sec, rir:null, cal:null, note, created:nowStamp(), rest:null, q:'', est:null, side:'' };
     if (isToday) {
       ls.set('tl_last', { t:Date.now(), date:t }); ls.set('tl_cardio', null);
-      const se = sessionOf(t);
-      if (se && se.end) { if (mins(se.end, logStartT(s)) > Number(S.settings['自動結算分鐘'] || 20)) saveSession({ date:t, start:logStartT(s), end:'' }); else saveSession({ date:t, end:'' }); }
     }
   }
   const loc = Object.assign({}, s, { e1:null, hard:'否', pending:true });
   const i = S.logs.findIndex(l => l.id === s.id); if (i >= 0) S.logs[i] = loc; else S.logs.push(loc);
+  if (isToday && !S.edit) { sortLogs(); flags(); sessAfterLog(t, s); }
   const wasEdit = !!S.edit;
   sortLogs(); flags(); enqueue(s);
   S.edit = null; S.timer = null; S.hints = wasEdit ? [] : [['ok', `${s.w ? fmtW(s.w) + ' 公里、' : ''}${fmtDur(sec)}${fmtPace(s.w, sec) ? '，配速 ' + fmtPace(s.w, sec) + '/km' : ''}`]];
@@ -2346,17 +2383,12 @@ function save() {
     let tm = hm();
     if (!isToday) { const ts = dayLogs(t).map(l => l.time).sort(); const lt = ts.length ? ts[ts.length - 1] : (startOf(t) || '12:00'); const [hh, mm] = lt.split(':').map(Number), x = Math.min(23 * 60 + 59, hh * 60 + mm + (ts.length ? 2 : 0)); tm = pad(Math.floor(x / 60)) + ':' + pad(x % 60); }
     s = { id:uid(), date:t, time:tm, session:t, ex:c.ex, eq:c.eq, alg:c.alg, idx:n + 1, type, w, r:c.r, rir:c.rir, cal:null, note:[S.ss ? '超級組:' + S.ss.id : '', segNote].filter(Boolean).join(' '), created:nowStamp(), rest, q:c.q, est, side };
-    // 自動結算之後又加組：重新開始計時
-    const se = sessionOf(t);
-    if (isToday && se && se.end) {
-      // 結算後隔很久才又練：當作同一天的第二場，從現在重新算；隔沒多久就接著算
-      if (mins(se.end, hm()) > Number(S.settings['自動結算分鐘'] || 20)) saveSession({ date:t, start:hm(), end:'' }); else saveSession({ date:t, end:'' });
-    }
   }
   const loc = segE1(Object.assign({}, s, { e1:type === '正式' ? e1(w, s.r, s.rir, s.eq, s.alg) : null, hard:hardOf(type, s.rir, est), pending:true }));
   const i = S.logs.findIndex(l => l.id === s.id);
   if (i >= 0) S.logs[i] = loc; else S.logs.push(loc);
   sortLogs(); flags(); enqueue(s);
+  if (isToday && !S.edit) sessAfterLog(t, s);   // 結算後又加組：接著算，或隔很久就算下一場
   rememberCombo(c.ex, c.eq, c.alg);
   if (c.eq === '啞鈴') { const m = ls.get('tl_side', {}); m[c.ex] = c.side || '雙手'; ls.set('tl_side', m); }
   const wasEdit = !!S.edit;
@@ -2500,16 +2532,16 @@ function tickTimer() {
 }
 // 整體計時：今天超過 N 分鐘（預設 20）沒有新紀錄，就自動結算；最後一個動作是跑步的不算
 function autoEnd(quiet) {
-  const t = today(), se = sessionOf(t), L = dayLogs(t);
-  if (!L.length || (se && se.end)) return;
-  const lim = Number(S.settings['自動結算分鐘'] || 20);
+  const t = today(), g = curSess(t);
+  if (!g || !g.logs.length || g.end) return;
+  const lim = autoMin(), L = g.logs;
   const last = L.reduce((a, b) => (a.time > b.time ? a : b));
   const ex = exOf(last.ex);
   const run = ls.get('tl_cardio', null);
   if (run && run.date === t && Date.now() - run.t < 4 * 3600e3) return;      // 正在跑步（開了跑步頁還沒存），不結算
   if (mins(last.time, hm()) < lim) return;
   const [hh, mm] = last.time.split(':').map(Number), x = Math.min(hh >= 24 ? 27 * 60 + 59 : 23 * 60 + 59, hh * 60 + mm + 2);
-  saveSession({ date:t, start:startOf(t), end:pad(Math.floor(x / 60)) + ':' + pad(x % 60) });
+  saveSession({ date:t, n:g.n, start:g.start, end:pad(Math.floor(x / 60)) + ':' + pad(x % 60) });
   if (S.timer) S.timer = null;
   if (!quiet && ['day','set','home','summary'].includes(S.screen)) render();
 }
@@ -2527,7 +2559,7 @@ function vSummary() {
   const d = DAY(), sm = daySummary(d);
   if (!sm) return `<h1>這天沒有紀錄</h1><button class="btn" data-a="go" data-v="day">回到訓練</button>`;
   return `<h1>本次摘要</h1>
-  <div class="grid2"><div class="stat"><span class="sub">時間</span><b>${(() => { const st = startOf(d), se = sessionOf(d), end = (se && se.end) || (d === today() ? hm() : sm.end); return st ? mins(st, end) : sm.minutes; })()} 分鐘</b></div><div class="stat"><span class="sub">硬組</span><b>${sm.L.filter(l => l.hard === '是').length} 組</b></div></div>
+  <div class="grid2"><div class="stat"><span class="sub">時間</span><b>${(() => { const G = daySess(d); return G.length ? G.reduce((a, g) => a + mins(g.start, g.end || (d === today() ? hm() : g.lastT)), 0) : sm.minutes; })()} 分鐘</b></div><div class="stat"><span class="sub">硬組</span><b>${sm.L.filter(l => l.hard === '是').length} 組</b></div></div>
   <div class="card" style="margin-top:10px"><h2>各部位硬組數</h2>${partBars(sm.parts)}<div class="sub" style="margin-top:4px">深色是確定的硬組，淺色是沒填「還能做」的正式組；次要部位算半組</div></div>
   ${(() => { const R2 = sm.L.filter(l => l.type === '有氧'); return R2.length ? `<div class="card"><h2>有氧</h2>${R2.map(l => `<div class="row" style="margin:4px 0"><span class="sp">${esc(l.ex)}</span><span class="sub">${cardioLine(l)}</span></div>`).join('')}</div>` : ''; })()}
   ${gainsCard(d)}
@@ -2879,8 +2911,10 @@ document.addEventListener('input', ev => {
 document.addEventListener('change', ev => {
   const se = ev.target.dataset && ev.target.dataset.se;
   if (se && ev.target.value) {
-    const o = { date:DAY(), note:'手動' }; o[se] = ev.target.value;
-    if (se === 'start') { const cur = sessionOf(DAY()); if (!(cur && cur.end) && DAY() !== today()) { const L = dayLogs(DAY()); if (L.length) o.end = (cur && cur.end) || L.map(l => l.time).sort().pop(); } }
+    const n = Number(ev.target.dataset.n || 1), g = daySess(DAY()).find(x => x.n === n), r = sessRow(DAY(), n) || {};
+    const o = { date:DAY(), n, start:g ? g.start : '' };
+    if (se === 'start') { o.start = ev.target.value; o.note = /手動結束/.test(r.note || '') ? '手動 手動結束' : '手動'; if (g && g.end) o.end = g.end; else if (g && DAY() !== today()) o.end = g.lastT; }
+    else { o.end = ev.target.value; o.note = '手動 手動結束'; }
     saveSession(o); toast(se === 'start' ? '開始時間已改' : '結束時間已改'); render(); return;
   }
   if (ev.target.id === 'anaTg') { S.settings['目標組數'] = ev.target.value; sendQ('api_saveSetting', ['目標組數', ev.target.value], '目標組數'); periodBody(); }
@@ -2900,7 +2934,7 @@ document.addEventListener('click', ev => {
       // 照範本練、這次有改過：結束前先問要不要存回範本
       if (v === 'summary' && DAY() === today() && planOn() && S.plan.changed && !S.plan.asked) { S.planEnd = true; render(); break; }
       // 今天第一次按「開始訓練／加動作」：記下開始時間
-      if (v === 'pick' && DAY() === today() && !startOf(today())) saveSession({ date:today(), start:hm() });
+      if (v === 'pick' && DAY() === today()) startSess();
       S.screen = v; S.hints = []; render(); window.scrollTo(0, 0); break;
     case 'openDay': S.day = v; S.screen = 'day'; S.hints = []; render(); window.scrollTo(0, 0); break;
     case 'dayNav': { const nd = addDays(DAY(), Number(v)); if (nd > today()) break; S.day = nd; render(); break; }
@@ -3006,7 +3040,7 @@ document.addEventListener('click', ev => {
     case 'cancelDel': S.confirmDel = null; render(); break;
     case 'confirmDel': deleteSet(S.confirmDel); S.confirmDel = null; toast('已刪除'); render(); break;
     case 'endDone': { if (S._newAch && S._newAch.length) { const seen = achSeen(); S._newAch.forEach(x => seen.add(x)); saveSeen(seen); } S._newAch = null; S.timer = null;
-      if (DAY() === today()) { saveSession({ date:today(), end:hm() }); if (S.plan) { S.plan = null; savePlan(); } }
+      if (DAY() === today()) { const g = curSess(today()); if (g) saveSession({ date:today(), n:g.n, start:g.start, end:hm() }); if (S.plan) { S.plan = null; savePlan(); } }
       S.screen = 'home'; render(); window.scrollTo(0, 0); break; }
     case 'day': S.calDay = v; render(); break;
     case 'mon': { const m = S.calMonth || today().slice(0, 7); const d = new Date(m + '-01T00:00:00'); d.setMonth(d.getMonth() + Number(v)); S.calMonth = ymd(d).slice(0, 7); S.calDay = null; render(); break; }

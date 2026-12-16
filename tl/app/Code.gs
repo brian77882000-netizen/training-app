@@ -5,7 +5,7 @@
  */
 
 const 分頁 = { 設定: '設定', 動作: '動作清單', 紀錄: '訓練紀錄', 有氧: '有氧紀錄', 身體: '身體數據', 驗證: '驗證', 場次: '場次', 範本: '範本' };
-const 場次欄 = ['日期','開始','結束','備註'];
+const 場次欄 = ['日期','開始','結束','備註','場'];   // 場：同一天第幾場（v6.22，空白＝1）
 const 範本欄 = ['範本名稱','順序','動作','組數','次數範圍','目標類型','超級組','備註','啟用'];
 // 第一次建立「範本」分頁時放進去的 6 個範本（名稱的第一個字 A／B／C 決定輪替順序）
 const 初始範本 = [
@@ -203,19 +203,20 @@ function api_saveSetting(key, value) {
   });
 }
 
-/** 記錄某一天的開始／結束時間（同一天覆蓋） */
+/** 記錄某一天某一場的開始／結束時間（同一天同一場覆蓋；n＝第幾場，沒給＝1） */
 function api_saveSession(obj) {
   if (typeof obj === 'string') obj = JSON.parse(obj);
   return 加鎖_(() => {
     const sh = SpreadsheetApp.getActive().getSheetByName(分頁.場次);
     const v = sh.getDataRange().getValues();
     let r = -1;
-    for (let i = 1; i < v.length; i++) if (日期字_(v[i][0]) === obj.date) { r = i + 1; break; }
-    const old = r > 0 ? v[r - 1] : ['', '', '', ''];
-    const row = [obj.date, obj.start || 時間字_(old[1]) || '', 'end' in obj ? (obj.end || '') : (時間字_(old[2]) || ''), obj.note || old[3] || ''];
+    const n = Number(obj.n) || 1;
+    for (let i = 1; i < v.length; i++) if (日期字_(v[i][0]) === obj.date && (Number(v[i][4]) || 1) === n) { r = i + 1; break; }
+    const old = r > 0 ? v[r - 1] : ['', '', '', '', ''];
+    const row = [obj.date, obj.start || 時間字_(old[1]) || '', 'end' in obj ? (obj.end || '') : (時間字_(old[2]) || ''), obj.note || old[3] || '', n];
     if (r < 0) r = sh.getLastRow() + 1;
     sh.getRange(r, 1, 1, 3).setNumberFormat('@');
-    sh.getRange(r, 1, 1, 4).setValues([row]);
+    sh.getRange(r, 1, 1, 5).setValues([row]);
     return JSON.stringify({ ok: true });
   });
 }
@@ -345,7 +346,7 @@ function 升級欄位_() {
   const ss = SpreadsheetApp.getActive();
   確保範本_(ss);
   if (!ss.getSheetByName(分頁.場次)) { 確保分頁_(ss, 分頁.場次, 場次欄); ss.getSheetByName(分頁.場次).getRange('A:C').setNumberFormat('@'); }
-  [[分頁.紀錄, 紀錄欄], [分頁.動作, 動作欄]].forEach(([n, head]) => {
+  [[分頁.紀錄, 紀錄欄], [分頁.動作, 動作欄], [分頁.場次, 場次欄]].forEach(([n, head]) => {
     const sh = ss.getSheetByName(n);
     if (!sh || sh.getLastRow() === 0) return;
     if (sh.getMaxColumns() < head.length) sh.insertColumnsAfter(sh.getMaxColumns(), head.length - sh.getMaxColumns());
@@ -434,7 +435,7 @@ function 讀驗證_() {
 function 讀場次_() {
   const sh = SpreadsheetApp.getActive().getSheetByName(分頁.場次);
   if (!sh || sh.getLastRow() < 2) return [];
-  return sh.getDataRange().getValues().slice(1).filter(r => r[0] !== '').map(r => ({ date: 日期字_(r[0]), start: 時間字_(r[1]), end: 時間字_(r[2]), note: String(r[3] || '') }));
+  return sh.getDataRange().getValues().slice(1).filter(r => r[0] !== '').map(r => ({ date: 日期字_(r[0]), start: 時間字_(r[1]), end: 時間字_(r[2]), note: String(r[3] || ''), n: Number(r[4]) || 1 }));
 }
 
 function 讀身體_() {
