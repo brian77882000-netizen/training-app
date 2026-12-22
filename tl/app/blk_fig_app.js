@@ -188,7 +188,7 @@ const F3 = (() => {
     if (!slot) return;
     if (failed) { slot.innerHTML = '<div class="sub" style="padding:40px 10px;text-align:center">人物需要網路才能載入，連上網路後重新整理就會出現</div>'; return; }
     if (!st) { slot.innerHTML = LP.html(); LP.paint(); ensure(); return; }
-    // 動作示範播完幾次就縮起來（v6.22）：縮起來時只留一條「看動作示範」，點了再打開重播
+    // 動作示範一直播（v6.24，FIG_DEMO.times＝0），按「收起」才縮：縮起來時只留一條「看動作示範」，點了再打開重播
     const dm = slot.dataset.mode === 'focus' && demoOn(slot.dataset.ex);
     slot.classList.toggle('mini', !!(dm && demoMini[slot.dataset.ex]));
     if (dm && demoMini[slot.dataset.ex]) { slot.innerHTML = `<button class="f3open" data-a="demoOpen" data-v="${esc(slot.dataset.ex)}">▶ 看動作示範</button>`; if (mode === 'focus') { st.F.snap('站立'); mode = 'mini'; focus = null; } return; }

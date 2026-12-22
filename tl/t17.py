@@ -43,7 +43,7 @@ async def go(sc):
             await cdp.send('Input.dispatchTouchEvent',{'type':'touchEnd','touchPoints':[]}); await pg.wait_for_timeout(300)
             await sh('4pan')
         # 介面風格
-        await pg.click('nav [data-v=settings]'); await pg.wait_for_timeout(300)
+        await ev("ls.set('tl_sopen',['記錄','外觀'])"); await pg.click('nav [data-v=settings]'); await pg.wait_for_timeout(300)
         for n in ['運動','紙本','玻璃']:
             await pg.click(f'[data-a=uiSet][data-v={n}]'); await pg.wait_for_timeout(200)
             ok(await ev("document.documentElement.dataset.ui")==n,'風格 '+n)

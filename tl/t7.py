@@ -31,7 +31,7 @@ async def go(scheme):
         await pg.click('[data-a=go][data-v=day]');await pg.wait_for_timeout(300);await pg.screenshot(path=f'h_{scheme}_5day.png',full_page=True)
         await pg.click('text=結束訓練');await pg.wait_for_timeout(2500);await pg.screenshot(path=f'h_{scheme}_6sum.png',full_page=True)
         await pg.click('[data-a=endDone]');await pg.wait_for_timeout(800)
-        await pg.click('nav [data-v=ach]');await pg.wait_for_timeout(500);await pg.screenshot(path=f'h_{scheme}_7ach.png',full_page=True)
+        await pg.evaluate("modSet('成就',true);render()");await pg.click('nav [data-v=ach]');await pg.wait_for_timeout(500);await pg.screenshot(path=f'h_{scheme}_7ach.png',full_page=True)
         # 補記舊日子
         await pg.click('nav [data-v=day]');await pg.click('[data-a=dayNav][data-v="-1"]');await pg.wait_for_timeout(200)
         await pg.click('[data-a=go][data-v=pick]');await pg.click('#pickList >> text=引體向上');await pg.wait_for_timeout(800)

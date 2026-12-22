@@ -11,7 +11,7 @@ async def go():
             # mock 資料比較舊：把今天往後一點的資料拿來看 28 天
             await pg.click('nav [data-v=ana]');await pg.wait_for_timeout(300)
             await pg.click('[data-a=anaP][data-v="28"]');await pg.wait_for_timeout(200)
-            await pg.fill('#anaSl','56') if False else await pg.evaluate("const s=document.getElementById('anaSl');s.value=56;s.dispatchEvent(new Event('input',{bubbles:true}))")
+            await pg.evaluate("S.anaDays=56;periodBody()")
             await pg.select_option('#anaTg','6');await pg.wait_for_timeout(200)
             await pg.click('[data-a=anaOpen][data-v=側三角]');await pg.wait_for_timeout(200)
             for _ in range(3): await pg.click('[data-a=ptg][data-v=側三角][data-k="-1"]')

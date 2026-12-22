@@ -12,7 +12,7 @@ async def go(sc):
         ev=pg.evaluate
         await pg.goto(TEST); await pg.wait_for_timeout(3000)
         ok(await ev("F3.F.U.fiber.value")>0,'預設有肌纖維')
-        await pg.click('nav [data-v=settings]'); await pg.wait_for_timeout(300)
+        await ev("ls.set('tl_sopen',['記錄','外觀'])"); await pg.click('nav [data-v=settings]'); await pg.wait_for_timeout(300)
         await pg.click('[data-a=set][data-k=肌纖維][data-v=否]'); await pg.wait_for_timeout(200)
         ok(await ev("F3.F.U.fiber.value")==0,'設定關掉就沒有')
         await pg.click('[data-a=set][data-k=肌纖維][data-v=是]'); await pg.wait_for_timeout(200)

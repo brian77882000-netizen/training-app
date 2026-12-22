@@ -26,7 +26,7 @@ async def go(scheme):
         print('timer after tap',await pg.evaluate('!!S.timer'))
         await pg.evaluate('S.cur.rir=1');await SAVE(pg);await pg.wait_for_timeout(400)
         # 超級組
-        await pg.click('[data-a=ssAdd]');await pg.wait_for_timeout(300);await pg.click('#pickList >> text=引體向上');await pg.wait_for_timeout(800)
+        await pg.click('[data-a=more]');await pg.click('[data-a=ssAdd]');await pg.wait_for_timeout(300);await pg.click('#pickList >> text=引體向上');await pg.wait_for_timeout(800)
         await pg.screenshot(path=P('3ssB'),full_page=True)
         await pg.click('[data-a=ssTab][data-v="0"]');await SAVE(pg);await pg.wait_for_timeout(300)
         print('after A save turn',await pg.evaluate('S.ss.turn'),'timer',await pg.evaluate('!!S.timer'))

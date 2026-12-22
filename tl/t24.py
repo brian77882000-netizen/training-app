@@ -1,4 +1,4 @@
-# v6.22：動作示範重做（每個動作都有對應的模板、器材、鏡頭）、播 3 次自動縮起來、可以打開／收起
+# v6.22：動作示範重做（每個動作都有對應的模板、器材、鏡頭）、一直播到按收起、可以打開／收起
 import os,asyncio,sys
 TEST='file://'+os.path.join(os.path.dirname(os.path.abspath(__file__)),'test.html')
 from playwright.async_api import async_playwright
@@ -24,7 +24,7 @@ async def go(sc):
         ok(await ev("F3.F.playing")=='示範:臥推','臥推播臥推示範')
         ok(await pg.locator('.f3slot [data-a=demoClose]').count()==1,'有收起按鈕')
         await pg.wait_for_timeout(8200)
-        ok(await pg.locator('.f3slot.mini [data-a=demoOpen]').count()==1 and await ev("F3.F.playing")==None,'播 3 次自動縮起來'); await sh('2mini')
+        ok(await pg.locator('.f3slot.mini').count()==0 and await ev("F3.F.playing")=='示範:臥推','過了 8 秒還在播，不會自己收'); await pg.click('[data-a=demoClose]'); await pg.wait_for_timeout(300); await sh('2mini')
         await ev("render()"); await pg.wait_for_timeout(300)
         ok(await pg.locator('.f3slot.mini').count()==1,'重畫還是縮著')
         await pg.click('[data-a=demoOpen]'); await pg.wait_for_timeout(800)

@@ -102,7 +102,8 @@ function todayGains(date) {
 function gainsCard(date) {
   const G = todayGains(date);
   if (!G.length) return '';
-  return `<div class="card"><h2>比以前進步的地方</h2>${G.map(x => `<div style="margin:7px 0"><div>${esc(x.ex)}</div>${x.g.length ? x.g.map(g => `<div class="row" style="gap:6px;margin-top:3px"><span class="tag ok">${g[0]}</span><span class="sub">${esc(g[1])}</span></div>`).join('') : `<div class="sub">${x.first ? '第一次記錄這個動作' : esc(x.note)}</div>`}</div>`).join('')}<div class="sub" style="margin-top:4px">重量、次數、還能做、硬組數、休息、動作品質，任何一項比以前好都算進步</div></div>`;
+  const n = G.reduce((a, x) => a + x.g.length, 0);
+  return fold('gains', '比以前進步的地方', `${G.map(x => `<div style="margin:7px 0"><div>${esc(x.ex)}</div>${x.g.length ? x.g.map(g => `<div class="row" style="gap:6px;margin-top:3px"><span class="tag ok">${g[0]}</span><span class="sub">${esc(g[1])}</span></div>`).join('') : `<div class="sub">${x.first ? '第一次記錄這個動作' : esc(x.note)}</div>`}</div>`).join('')}<div class="sub" style="margin-top:4px">重量、次數、還能做、硬組數、休息、動作品質，任何一項比以前好都算進步</div>`, n ? `${n} 項` : '');
 }
 function gainCounts(from, to) {
   const c = {}; ['重量','次數','還能做','組數','休息','品質'].forEach(x => c[x] = 0);

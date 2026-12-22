@@ -17,7 +17,7 @@ async def go(sc):
         ev=pg.evaluate; sh=lambda n:pg.screenshot(path=f'v19_{sc}_{n}.png')
         await pg.goto(TEST); await pg.wait_for_timeout(3000)
         ok(await ev("Object.keys(FIG_SKINS).join()")=='基礎,線稿,雕像,大理石,青銅,器材圖,素描','七款皮膚')
-        await pg.click('nav [data-v=settings]'); await pg.wait_for_timeout(300)
+        await ev("ls.set('tl_sopen',['記錄','外觀'])"); await pg.click('nav [data-v=settings]'); await pg.wait_for_timeout(300)
         await pg.click('[data-a=skin][data-v=器材圖]'); await pg.wait_for_timeout(300); ok(await ev("S.settings['人物皮膚']")=='器材圖','換器材圖皮膚')
         await pg.locator('[data-a=skin][data-v=器材圖]').scroll_into_view_if_needed(); await sh('1set')
         await pg.click('nav [data-v=home]'); await pg.wait_for_timeout(1200); await sh('2home')

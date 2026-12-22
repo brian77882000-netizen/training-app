@@ -18,7 +18,7 @@ async def go(sc):
         # ---- 換動作空檔：上一個動作 200 秒前做完、中途按過開始下一組，也要從上一組算
         await ev("ls.set('tl_last',{t:Date.now()-200000,date:today(),ex:'別的動作'});ls.set('tl_restEnd',{t:Date.now()-150000,date:today()})")
         # ---- 分段
-        await pg.click('[data-a=split]'); await kp('seg','5'); await kp('seg','2'); await kp('seg','1')
+        await pg.click('[data-a=more]'); await pg.click('[data-a=split]'); await kp('seg','5'); await kp('seg','2'); await kp('seg','1')
         ok(await pg.locator('.bignum >> text=5+2+1').count()==1,'分段顯示 5+2+1')
         ok(await pg.locator('[data-a=rirPick]').count()==0,'打一段不會跳還能做')
         await sh('1split')
@@ -40,7 +40,7 @@ async def go(sc):
         s=await ev("window.__SAVED.slice(-1)[0].rest"); ok(s is not None and 28<=s<=34,'同動作休息算到按開始下一組（30 秒） '+str(s))
         if await pg.locator('.tov').count(): await pg.click('[data-a=tMin]')
         # ---- 超級組同一頁
-        await pg.click('[data-a=ssAdd]'); await pg.wait_for_timeout(300); await pg.click('#pickList >> text=啞鈴側平舉'); await pg.wait_for_timeout(800)
+        await pg.click('[data-a=more]'); await pg.click('[data-a=ssAdd]'); await pg.wait_for_timeout(300); await pg.click('#pickList >> text=啞鈴側平舉'); await pg.wait_for_timeout(800)
         ok(await pg.locator('.ssmini').count()==1 and await pg.locator('.sson').count()==1,'超級組兩個動作同一頁')
         ok(await pg.locator('.sstabs').count()==0,'沒有切換分頁了')
         await sh('3ss')

@@ -14,7 +14,7 @@ async def go():
         pg=await b.new_page(viewport={'width':390,'height':844},device_scale_factor=2,color_scheme='light'); errs=[];pg.on('pageerror',lambda e:errs.append(str(e)))
         await pg.goto(TEST);await pg.wait_for_timeout(3000)
         lv0=await pg.evaluate('JSON.stringify(figState().lv)')
-        await pg.click('nav [data-v=settings]');await pg.wait_for_timeout(300)
+        await pg.evaluate("ls.set('tl_sopen',['記錄','進階'])");await pg.click('nav [data-v=settings]');await pg.wait_for_timeout(300)
         await pg.click('[data-a=grow][data-k=人物成長倍率][data-v="2"]');await pg.wait_for_timeout(300)
         lv1=await pg.evaluate('JSON.stringify(figState().lv)'); print(lv0);print(lv1)
         el=await pg.query_selector('text=人物成長強度'); await el.scroll_into_view_if_needed(); await pg.screenshot(path='g_set.png')

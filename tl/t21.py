@@ -15,14 +15,14 @@ async def go(sc):
         n0=await ev("S.logs.length"); await pg.reload(); await pg.wait_for_timeout(3000)
         c=await ev("JSON.stringify((window.__CALLS||[]).filter(x=>x[0]=='api_init').map(x=>x[1]))")
         ok('K' in c and await ev("S.logs.length")==n0,'第二次開 App 紀錄沒變不重傳 '+c[:60])
-        ok('沒重傳' in (await ev("window.__dataSrc")),'開 App 速度記下「沒重傳」')
+        ok('沒重傳' in (await ev("window.__dataSrc")),'資料來源記下「沒重傳」')
         # 主畫面校正說明
         await sh('1home')
         # 設定分組
         await pg.click('nav [data-v=settings]'); await pg.wait_for_timeout(300)
-        ok(await pg.locator('details.sgrp').count()==4,'設定分 4 組')
+        ok(await pg.locator('details.sgrp').count()==5,'設定分 5 組')
         await pg.click('details.sgrp[data-g=記錄] > summary'); await pg.wait_for_timeout(200)
-        ok(await ev("ls.get('tl_sclose',[]).includes('記錄')"),'收起來會記住')
+        ok(await ev("!ls.get('tl_sopen',['記錄']).includes('記錄')"),'收起來會記住')
         await sh('2settings')
         await pg.click('nav [data-v=home]'); await pg.click('nav [data-v=settings]'); await pg.wait_for_timeout(200)
         ok(await ev("!document.querySelector('details.sgrp[data-g=記錄]').open"),'回來還是收著')
@@ -42,6 +42,7 @@ async def go(sc):
         nb=await ev("S.body.length")
         if nb:
             await ev("S._bodyEdit=null;render()")
+            await pg.click('details[data-fold=body] > summary'); await pg.wait_for_timeout(200)
             await pg.locator('details.blist > summary').click(); await pg.wait_for_timeout(200)
             await pg.click('details.blist [data-a=bodyEdit] >> nth=0'); await pg.wait_for_timeout(200)
             await pg.fill('#bf_weight','77.7'); await pg.click('[data-a=saveBody]'); await pg.wait_for_timeout(300)
@@ -54,6 +55,7 @@ async def go(sc):
             c=await ev("JSON.stringify((window.__CALLS||[]).filter(x=>x[0]=='api_editBody').map(x=>JSON.parse(x[1][0]).data))"); ok(c.endswith('null]'),'刪除送 data:null')
         else: ok(True,'（測試資料沒有身體數據，略過）')
         # 驗證：新增、改、刪
+        ok(await pg.locator('[data-a=newTest]').count()==0,'驗證模組預設關著'); await ev("modSet('驗證',true);render()")
         await pg.click('[data-a=newTest]'); await pg.fill('#tn','測試驗證'); await pg.click('[data-a=saveTest]'); await pg.wait_for_timeout(200)
         i=await ev("S.tests.findIndex(t=>t.name==='測試驗證')")
         await pg.click(f'[data-a=testEdit][data-v="{i}"]'); await pg.fill('#tn','改過的驗證'); await pg.click('[data-a=saveTest]'); await pg.wait_for_timeout(200)
