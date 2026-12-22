@@ -107,7 +107,8 @@ input.txt,select.txt{width:100%;font:inherit;padding:9px 10px;border:1px solid v
 .jump{display:flex;gap:6px;overflow-x:auto;position:sticky;top:0;z-index:5;background:var(--bg);padding:6px 0;margin:0 0 4px;scrollbar-width:none}.jump::-webkit-scrollbar{display:none}.jump .chip{flex:none}
 .spark{width:82px;height:24px;flex:none;color:var(--acc);margin:0 6px;opacity:.9}
 .onboard{border:2px solid var(--acc)}
-.sgrp{margin:0 0 6px}.sgrp>summary{list-style:none;cursor:pointer;font-weight:700;font-size:calc(15px * var(--fs));color:var(--tx2);padding:10px 4px 6px;display:flex;align-items:center;gap:6px}.sgrp>summary::-webkit-details-marker{display:none}.sgrp>summary::after{content:'▾';margin-left:auto;transition:transform .2s}.sgrp:not([open])>summary::after{transform:rotate(-90deg)}.sgrp:not([open])>summary{border-bottom:1px solid var(--bd)}
+.fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px}.fold>summary::-webkit-details-marker{display:none}.fold>summary h2{margin:0}.fold>summary .sub{margin-left:auto}.fold>summary::after{content:'▾';color:var(--tx3);transition:transform .2s}.fold:not([open])>summary::after{transform:rotate(-90deg)}.fold[open]>summary{margin-bottom:8px}
+.sgrp{margin:0 0 6px}.sgrp>summary{list-style:none;cursor:pointer;font-weight:700;font-size:calc(15px * var(--fs));color:var(--tx2);padding:10px 4px 6px;display:flex;align-items:center;gap:6px}.sgrp>summary::-webkit-details-marker{display:none}.sgrp>summary>.sub{margin-left:auto;font-weight:400;font-size:calc(12px * var(--fs))}.sgrp>summary::after{content:'▾';transition:transform .2s}.sgrp:not([open])>summary::after{transform:rotate(-90deg)}.sgrp:not([open])>summary{border-bottom:1px solid var(--bd)}
 .sstabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.sstabs button{border:2px solid var(--bd);background:var(--card);color:var(--tx);border-radius:10px;padding:8px;text-align:left;font-size:calc(14px * var(--fs))}.sstabs button.on{border-color:var(--acc);background:var(--accbg);color:var(--acc)}
 .mini{font-size:calc(11px * var(--fs));padding:1px 5px;border-radius:5px;background:var(--chip);color:var(--tx2);margin-left:4px}
 .f3slot{height:340px;position:relative;touch-action:none}.f3slot.focus{height:210px;border:1px solid var(--bd);border-radius:10px;overflow:hidden;margin-top:8px}.f3slot canvas{width:100%;height:100%;display:block;cursor:grab}
@@ -228,7 +229,7 @@ const LP = (() => {
   const at = {};   // 各段完成的時間（從這個畫面開始載入算起，毫秒）
   function step(k) { if (done[k] || end) return; done[k] = true; creep = 0; at[k] = Math.round(performance.now()); console.log('[讀取]', k, at[k] + ' ms'); if (Object.keys(W).every(x => done[x])) finish(); else paint(); }
   // 記下這次開 App 各段花多久（設定頁「開 App 速度」看得到），找慢在哪裡用
-  function log() { try { const L = JSON.parse(localStorage.getItem('tl_speed') || '[]'); L.push({ t:Date.now(), at, src:window.__modelSrc || '', data:window.__dataSrc || '' }); localStorage.setItem('tl_speed', JSON.stringify(L.slice(-8))); } catch (e) {} }
+  function log() { try { localStorage.removeItem('tl_speed'); } catch (e) {} }
   function finish() { if (end) return; end = true; paint(); log(); clearInterval(timer); setTimeout(() => { const e = $('lp'); if (e) e.classList.add('done'); }, 400); }
   timer = setInterval(() => { creep += 0.12; paint(); }, 200);
   return { step, finish, paint, html: () => `<div class="lpbox"><div class="lpt">${label()}</div><div class="lpb"><i></i></div></div>` };
@@ -267,7 +268,7 @@ const MD = (() => {
 
 /* ───── 基本資料 ───── */
 const 部位 = ['胸','背','前三角','側三角','後三角','二頭','三頭','前臂','腹','股四頭','腿後','臀','小腿'];
-const 版本 = '6.23（12/16 動作示範肩膀跟著手臂動）';
+const 版本 = '6.24（12/22 畫面精簡、模組開關）';
 const 分類 = ['胸','背','肩','手臂','腿','核心','有氧'];
 const 分類色 = {'胸':'#D85A30','背':'#7F77DD','肩':'#BA7517','手臂':'#D4537E','腿':'#1D9E75','核心':'#888780','有氧':'#378ADD'};
 const 器材表 = {'插片機械':['整台','單邊'],'槓片機械':['單邊','兩邊合計'],'槓鈴':['含槓','不含槓'],'史密斯':['不含槓','含槓'],'啞鈴':['每顆','兩顆合計'],'繩索':['整台','單邊'],'自體重':['自體重','加重','輔助']};
@@ -409,14 +410,15 @@ function seedCardio() {
     S.ex[n] = e; sendQ('api_saveExercise', [JSON.stringify(Object.assign({}, e, { rest:'' }))], e.name);
   });
 }
+// 目前已達成的成就全部算看過，回傳新增幾個
+function markAchSeen() { const u = achUnlocked(), seen = achSeen(), add = [...u].filter(x => !seen.has(x)); if (add.length || S.settings['已看成就'] == null) { add.forEach(x => seen.add(x)); saveSeen(seen); } return add.length; }
 function initDefaults() {
   if (!S.settings['人物起算日']) { S.settings['人物起算日'] = today(); sendQ('api_saveSetting', ['人物起算日', today()], '人物起算日'); }
-  if (S.settings['已看成就'] == null || S.settings['成就版本'] !== '2') {
+  if (modOn('成就') && (S.settings['已看成就'] == null || S.settings['成就版本'] !== '2')) {
     // 第一次用、或成就清單改版：以前的紀錄已經達成的，直接算看過，不跳動畫
-    const u = achUnlocked(), seen = achSeen(), add = [...u].filter(x => !seen.has(x));
-    add.forEach(x => seen.add(x)); saveSeen(seen);
+    const n = markAchSeen();
     S.settings['成就版本'] = '2'; sendQ('api_saveSetting', ['成就版本', '2'], '成就版本');
-    if (add.length) setTimeout(() => toast(`依以前的紀錄，已解鎖 ${add.length} 個成就`), 600);
+    if (n) setTimeout(() => toast(`依以前的紀錄，已解鎖 ${n} 個成就`), 600);
   }
 }
 /* 休息計時存在手機：關掉 App、切到別的 App 再回來，時間照算、直接回到計時畫面 */
@@ -679,7 +681,8 @@ function todayGains(date) {
 function gainsCard(date) {
   const G = todayGains(date);
   if (!G.length) return '';
-  return `<div class="card"><h2>比以前進步的地方</h2>${G.map(x => `<div style="margin:7px 0"><div>${esc(x.ex)}</div>${x.g.length ? x.g.map(g => `<div class="row" style="gap:6px;margin-top:3px"><span class="tag ok">${g[0]}</span><span class="sub">${esc(g[1])}</span></div>`).join('') : `<div class="sub">${x.first ? '第一次記錄這個動作' : esc(x.note)}</div>`}</div>`).join('')}<div class="sub" style="margin-top:4px">重量、次數、還能做、硬組數、休息、動作品質，任何一項比以前好都算進步</div></div>`;
+  const n = G.reduce((a, x) => a + x.g.length, 0);
+  return fold('gains', '比以前進步的地方', `${G.map(x => `<div style="margin:7px 0"><div>${esc(x.ex)}</div>${x.g.length ? x.g.map(g => `<div class="row" style="gap:6px;margin-top:3px"><span class="tag ok">${g[0]}</span><span class="sub">${esc(g[1])}</span></div>`).join('') : `<div class="sub">${x.first ? '第一次記錄這個動作' : esc(x.note)}</div>`}</div>`).join('')}<div class="sub" style="margin-top:4px">重量、次數、還能做、硬組數、休息、動作品質，任何一項比以前好都算進步</div>`, n ? `${n} 項` : '');
 }
 function gainCounts(from, to) {
   const c = {}; ['重量','次數','還能做','組數','休息','品質'].forEach(x => c[x] = 0);
@@ -878,7 +881,7 @@ const F3 = (() => {
     if (!slot) return;
     if (failed) { slot.innerHTML = '<div class="sub" style="padding:40px 10px;text-align:center">人物需要網路才能載入，連上網路後重新整理就會出現</div>'; return; }
     if (!st) { slot.innerHTML = LP.html(); LP.paint(); ensure(); return; }
-    // 動作示範播完幾次就縮起來（v6.22）：縮起來時只留一條「看動作示範」，點了再打開重播
+    // 動作示範一直播（v6.24，FIG_DEMO.times＝0），按「收起」才縮：縮起來時只留一條「看動作示範」，點了再打開重播
     const dm = slot.dataset.mode === 'focus' && demoOn(slot.dataset.ex);
     slot.classList.toggle('mini', !!(dm && demoMini[slot.dataset.ex]));
     if (dm && demoMini[slot.dataset.ex]) { slot.innerHTML = `<button class="f3open" data-a="demoOpen" data-v="${esc(slot.dataset.ex)}">▶ 看動作示範</button>`; if (mode === 'focus') { st.F.snap('站立'); mode = 'mini'; focus = null; } return; }
@@ -1131,11 +1134,11 @@ const FIG_DEMO = (() => {
   T.下拉 = { cam:[2.6, 0.15], eq:'bar', noPlates:1, barLen:5.5, lock:0, props:SEATP, f:pre([...SEAT, ['rot','hip','x',-12]], PULL([0,0,1])) };
   T.站姿下拉 = { ...T.下拉, lock:1, props:null, f:pre([['rot','hip','x',-8]], PULL([0,0,1])) };
   T.直臂下拉 = { cam:[1.45, 0.1], eq:'bar', noPlates:1, barLen:3.5, cable:[0,9,7], f:s => [['rot','hip','x',22], ['dir','uarm',V([0.2,0.75,0.65],[0.15,-1,-0.1],s)], ['dir','farm',V([0.18,0.75,0.68],[0.12,-1,-0.05],s)], ['bpalm',[0,-1,0]]] };
-  const ROW = p => s => [...BEND(45), ['rot','spine','x',5], ['dir','uarm',V([0.14,-1,0.08],[0.3,-0.05,-0.95],s)], ['dir','farm',V([0.12,-1,0.06],[0.06,-1,-0.05],s)], ['palm',p]];
+  const ROW = p => s => [...BEND(56), ['rot','spine','x',5], ['dir','uarm',V([0.14,-1,0.08],[0.35,-0.25,-0.88],s)], ['dir','farm',V([0.12,-1,0.06],[0.05,-1,0.3],s)], ['palm',p]];
   T.槓鈴划船 = { cam:[1.15, 0.2], eq:'bar', f:ROW([0,0,-1]) };
   T.啞鈴划船 = { ...T.槓鈴划船, eq:'db', f:ROW([-1,0,0]) };
-  T.單手划船 = { ...T.槓鈴划船, eq:'db', f:s => [...BEND(55), ['dir','uarm右',V([0.14,-1,0.08],[0.3,-0.05,-0.95],s)], ['dir','farm右',V([0.12,-1,0.06],[0.06,-1,-0.05],s)], ['dir','uarm左',[0.15,-1,0.35]], ['dir','farm左',[0.1,-1,0.3]], ['palm',[-1,0,0]]] };
-  T.坐姿划船 = { cam:[1.45, 0.15], eq:'handle', lock:0, props:SEATP, f:pre(SEAT, s => [['bdir','uarm',V([0.12,-0.05,1],[0.3,-0.35,-0.88],s)], ['bdir','farm',V([0.1,-0.05,1],[0.03,0.05,1],s)], ['bpalm',[-1,0,0]]]) };
+  T.單手划船 = { ...T.槓鈴划船, eq:'db', f:s => [...BEND(55), ['dir','uarm右',V([0.14,-1,0.08],[0.35,-0.25,-0.88],s)], ['dir','farm右',V([0.12,-1,0.06],[0.05,-1,0.3],s)], ['dir','uarm左',[0.15,-1,0.35]], ['dir','farm左',[0.1,-1,0.3]], ['palm',[-1,0,0]]] };
+  T.坐姿划船 = { cam:[1.45, 0.15], eq:'handle', lock:0, props:SEATP, f:pre(SEAT, s => [['bdir','uarm',V([0.12,-0.05,1],[0.33,-0.85,-0.42],s)], ['bdir','farm',V([0.1,-0.05,1],[-0.05,0.08,1],s)], ['bpalm',[-1,0,0]]]) };
   T.山羊挺身 = { cam:[1.5, 0.2], lock:0, grip:0.4, props:[['box',[0,-1.3,-2.6],[2.8,1.0,4.5]]], f:s => [['body','x',90], ['rot','hip','x',V([70],[0],s)[0]], ['bdir','uarm',[0.45,-0.55,0.7]], ['bdir','farm',[-0.95,0.25,0.15]]] };
   // ── 腿 ──
   const SQ = (h, arms) => s => [['rot','hip','x',V([0],[h],s)[0]], ['dir','thigh',V([0.18,-1,0.06],[0.36,-0.25,0.9],s)], ['dir','shin',V([0.06,-1,0],[0.17,-0.8,-0.58],s)], ['keep','foot'], ...arms];
@@ -1172,7 +1175,7 @@ const FIG_DEMO = (() => {
   T.轉體 = { cam:[0.4, 0.35], eq:'handle', period:3.2, f:(s, a) => [['rot','hip','x',-40], ['dir','thigh',[0.15,0.55,0.83]], ['dir','shin',[0.05,-0.3,0.95]], ['rot','spine','y',30 * a], ['bdir','uarm',[0.3,-0.5,0.8]], ['bdir','farm',[-0.75,0.3,0.6]], ['bpalm',[-1,0,0]]] };
   T.健腹輪 = { cam:[1.5, 0.15], eq:'handle', f:s => [['dir','thigh',V([0.12,-1,0.1],[0.12,-0.55,-0.83],s)], ['dir','shin',[0.05,-0.05,-1]], ['dir','foot',[0.05,-0.3,-1]], ['rot','hip','x',V([70],[82],s)[0]], ['dir','uarm',V([0.15,-1,0.15],[0.12,-0.3,1],s)], ['dir','farm',V([0.15,-1,0.15],[0.12,-0.3,1],s)], ['palm',[0,-1,0]]] };
   T.棒式 = { cam:[1.4, 0.2], grip:0.5, f:s => [['body','x',V([88],[85],s)[0]], ['dir','uarm',[0.15,-1,0]], ['dir','farm',[-0.1,0,1]], ['palm',[0,-1,0]]] };
-  return { period:2.4, times:3, palmSign:-1, thumbDeg:40, sh:{ from:40, up:0.3, max:36, fwd:14, back:12, part:0.4 }, T };   // sh＝肩帶跟手臂連動（度）   // times＝播幾次就自動縮起來（0＝一直播）
+  return { period:2.4, times:0, palmSign:-1, thumbDeg:40, sh:{ from:40, up:0.3, max:36, fwd:14, back:12, part:0.4 }, T };   // sh＝肩帶跟手臂連動（度）   // times＝播幾次就自動縮起來（0＝一直播）
 })();
 const FIG_SKINS = {
   // light／dark：淺色、深色模式的顏色。paper＝底色、ink＝線、accent＝練得多的部位、rim＝邊緣反光
@@ -1983,6 +1986,22 @@ function newAchHTML(ids) {
 
 /* FIG_END */
 
+/* ───── 模組：可以整個關掉的功能（設定 → 模組）。關掉只是不顯示，資料都留著 ───── */
+// 新增一個模組＝這裡加一筆，畫面用 modOn(名稱) 決定要不要出現；tab＝底部有自己的分頁
+const 模組 = {
+  '成就': { key:'模組_成就', desc:'底部多一個「成就」分頁，結束訓練時會跳解鎖', tab:'ach' },
+  '校準': { key:'顯示校準', desc:'記組時可以標記「校準組」，看你估的「還能做」準不準' },
+  '驗證': { key:'模組_驗證', desc:'改變一件事，比較前後有沒有差（在分析頁）' } };
+function modOn(n) { return S.settings[模組[n].key] === '是'; }
+function modSet(n, on) {
+  const k = 模組[n].key, v = on ? '是' : '否';
+  S.settings[k] = v; sendQ('api_saveSetting', [k, v], k);
+  if (n === '成就' && on) markAchSeen();   // 關著的時候達成的直接算看過，不會一次跳一堆
+}
+// 可以收合的卡片：開著的記在 S.folds（重畫不會收起來）
+function fold(id, title, body, mini, force) { return `<details class="card fold" data-fold="${id}"${force || (S.folds && S.folds[id]) ? ' open' : ''}><summary><h2>${title}</h2>${mini ? `<span class="sub">${mini}</span>` : ''}</summary>${body}</details>`; }
+document.addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.fold) (S.folds = S.folds || {})[d.dataset.fold] = d.open; }, true);
+
 /* ───── 畫面 ───── */
 // 底部圖示：同一套線條圖，跟著文字顏色
 const NAVI = (() => {
@@ -1998,10 +2017,11 @@ const NAVI = (() => {
 // iPhone 會忽略「不能縮放」的設定：兩指捏到人物外面時整頁被放大、回來版面跑掉。擋掉整頁縮放（人物自己的放大不受影響）
 ['gesturestart', 'gesturechange'].forEach(n => document.addEventListener(n, e => e.preventDefault(), { passive:false }));
 function render() {
+  if (S.screen === 'ach' && !modOn('成就')) S.screen = 'home';
   try { autoEnd(true); } catch (e) {}          // 手機鎖屏時計時器不會跑：每次畫面更新都先檢查要不要結算
   const f = { home:vHome, day:vDay, pick:vPick, set:vSet, summary:vSummary, ana:vAna, ach:vAch, settings:vSettings, custom:vCustom, tplpick:vTplPick, tpls:vTpls, tplEdit:vTplEdit, setup:vSetup }[S.screen] || vHome;
   $('app').innerHTML = (S.timer && ['day','pick'].includes(S.screen) ? restBar() : '') + f();
-  const tabs = [['home','主畫面',NAVI.home],['day','訓練',NAVI.day],['ana','分析',NAVI.ana],['ach','成就',NAVI.ach],['settings','設定',NAVI.settings]];
+  const tabs = [['home','主畫面',NAVI.home],['day','訓練',NAVI.day],['ana','分析',NAVI.ana],...(modOn('成就') ? [['ach','成就',NAVI.ach]] : []),['settings','設定',NAVI.settings]];
   const cur = ['pick','set','summary','custom','tplpick'].includes(S.screen) ? (S.pickFor && S.pickFor.k.startsWith('te') ? 'settings' : 'day') : ['tpls','tplEdit'].includes(S.screen) ? 'settings' : S.screen;
   $('nav').innerHTML = tabs.map(t => `<button data-a="nav" data-v="${t[0]}" class="${cur === t[0] ? 'on' : ''}"><i>${t[2]}</i>${t[1]}</button>`).join('');
   renderPending(); tickTimer(); saveCache(); saveTimer();
@@ -2574,13 +2594,14 @@ function vSet() {
   <div class="row" style="margin-top:8px;gap:6px"><span class="sub" style="white-space:nowrap">動作品質</span>${qualBtns(c)}</div>` : ''}
   <div class="row" style="margin-top:10px;gap:8px">
     <button class="chip bigc ${c.warm ? 'on' : ''}" style="width:72px" data-a="warm">暖身</button>
-    ${S.edit && !c.split ? '' : `<button class="chip bigc ${c.split ? 'on' : ''}" style="width:72px" data-a="split">分段</button>`}
+    ${S.edit ? (c.split ? `<button class="chip bigc on" style="width:72px" data-a="split">分段</button>` : '') : `<button class="chip bigc ${c.split || c.more ? 'on' : ''}" style="width:72px" data-a="more">${c.split ? '分段中' : `更多 ${c.more ? '▴' : '▾'}`}</button>`}
     ${calOn() ? `<button class="chip bigc ${c.cal ? 'on' : ''}" style="width:84px" data-a="calT">校準</button>` : ''}
-    <button class="btn pri sp" style="height:56px;font-size:calc(17px * var(--fs))" data-a="save">${S.edit ? '確定修改' : S.ss ? `確定（${'AB'[S.ss.turn]}）` : '確定'}</button>
+    <button class="btn pri sp" style="height:56px;font-size:calc(17px * var(--fs))" data-a="save">${S.edit ? '確定修改' : S.ss ? (calOn() ? `確定 ${'AB'[S.ss.turn]}` : `確定（${'AB'[S.ss.turn]}）`) : '確定'}</button>
   </div>
+  ${c.more && !S.edit ? `<div class="row morerow" style="margin-top:8px;gap:8px"><button class="chip bigc sp ${c.split ? 'on' : ''}" data-a="split">分段組<div class="sub">力竭後歇幾秒再做</div></button>${S.ss ? '' : `<button class="chip bigc sp" data-a="ssAdd">超級組<div class="sub">和另一個動作輪流</div></button>`}</div>` : ''}
   ${S.edit ? `<div class="row" style="margin-top:8px;gap:8px"><button class="chip bigc sp" data-a="cancelEdit">取消修改</button><button class="chip bigc sp" data-a="del" style="color:#D33F3F${S.delArm ? ';background:#D33F3F;color:#fff' : ''}">${S.delArm ? '再按一次確定刪除' : '刪除這組'}</button></div>` : ''}
   </div>${S.ss && S.ss.turn === 0 ? ssMini(1) : ''}
-  ${S.edit ? '' : S.ss ? `<button class="btn" data-a="ssEnd" style="margin-top:8px">結束超級組</button>` : (() => { const p = planSSPartner(c.ex); return (p ? `<button class="btn" data-a="ssPlan" style="margin-top:8px">＋ 和「${esc(p.ex)}」輪流做（範本超級組 ${p.ss}）</button>` : '') + `<button class="btn" data-a="ssAdd" style="margin-top:8px">＋ 加超級組（和另一個動作輪流做）</button>`; })()}
+  ${S.edit ? '' : S.ss ? `<button class="btn" data-a="ssEnd" style="margin-top:8px">結束超級組</button>` : (() => { const p = planSSPartner(c.ex); return p ? `<button class="btn" data-a="ssPlan" style="margin-top:8px">＋ 和「${esc(p.ex)}」輪流做（範本超級組 ${p.ss}）</button>` : ''; })()}
   <div id="pend" class="pend"></div>${S.kp ? vKeypad() : ''}${S.rirAsk ? rirSheet() : ''}${S.confirmDel ? delModal() : ''}`;
   return h;
 }
@@ -2654,7 +2675,7 @@ function vKeypad() {
   <div class="kpbot"><button class="kpk sm" data-a="kpCancel">取消</button><button class="kpk ok" data-a="kpOk">確定</button></div>
   </div></div>`;
 }
-function calOn() { return S.settings['顯示校準'] === '是'; }
+function calOn() { return modOn('校準'); }
 function nowStamp() { const d = new Date(); return ymd(d) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds()); }
 const fmtS = s => Math.floor(s / 60) + ':' + pad(s % 60);
 
@@ -2794,7 +2815,8 @@ function restCard(d) {
   const sw = L.filter(l => l.idx === 1);   // 每個動作第一組的「休息」＝換動作的空檔（換器材、喝水）
   const rows = Object.entries(by).map(([ex, A]) => { const avg = Math.round(A.reduce((a, b) => a + b.rest, 0) / A.length), flag = A.filter(l => restCheck(l)).length;
     return `<div class="row" style="margin:5px 0"><span class="sp">${esc(ex)}</span><span class="sub">平均 ${fmtS(avg)}${flag ? `　<span class="tag warn">${flag} 組異常</span>` : ''}</span></div>`; }).join('') + (sw.length ? `<div class="row" style="margin:5px 0;border-top:1px solid var(--bd);padding-top:6px"><span class="sp">換動作的空檔</span><span class="sub">平均 ${fmtS(Math.round(sw.reduce((a, b) => a + b.rest, 0) / sw.length))}（${sw.length} 次・最長 ${fmtS(Math.max(...sw.map(l => l.rest)))}）</span></div>` : '');
-  return `<div class="card"><h2>組間休息</h2>${rows}<div class="sub" style="margin-top:4px">系統自動比對休息時間和次數、還能做；異常的組在記錄時已經提醒過</div></div>`;
+  const bad = L.filter(l => l.idx > 1 && restCheck(l)).length;
+  return fold('rest', '組間休息', `${rows}<div class="sub" style="margin-top:4px">系統自動比對休息時間和次數、還能做；異常的組在記錄時已經提醒過</div>`, bad ? `${bad} 組異常` : '都正常');
 }
 function rememberCombo(name, eq, alg) {
   const e = exOf(name);
@@ -2877,7 +2899,7 @@ function vSummary() {
   ${gainsCard(d)}
   ${restCard(d)}
   ${nextTips(sm)}
-  ${(() => { if (!S._newAch) { const u = achUnlocked(), seen = achSeen(); S._newAch = [...u].filter(x => !seen.has(x)); } return newAchHTML(S._newAch); })()}
+  ${(() => { if (!modOn('成就')) return ''; if (!S._newAch) { const u = achUnlocked(), seen = achSeen(); S._newAch = [...u].filter(x => !seen.has(x)); } return newAchHTML(S._newAch); })()}
   ${sm.prs.length ? `<div class="card"><h2>破紀錄</h2>${sm.prs.map(l => `<div class="hint ok">${esc(prText(l))}</div>`).join('')}</div>` : ''}
   <button class="btn fin stick" data-a="endDone">✓ 完成，存下這次訓練</button>`;
 }
@@ -2897,35 +2919,6 @@ function nextTips(sm) {
     return `<div class="row" style="margin:6px 0;align-items:flex-start"><span style="width:40%">${esc(e.ex)}</span><span class="sub sp">${t}</span></div>`;
   }).filter(Boolean);
   return tips.length ? `<div class="card"><h2>下次建議</h2>${tips.join('')}<div class="sub" style="margin-top:4px">只看有填「還能做」的正式組</div></div>` : '';
-}
-
-/* ───── 月曆 ───── */
-function vCal() {
-  const m = S.calMonth || today().slice(0, 7);
-  const [y, mo] = m.split('-').map(Number);
-  const first = new Date(y, mo - 1, 1), days = new Date(y, mo, 0).getDate(), off = (first.getDay() + 6) % 7;
-  const byDay = {};
-  S.logs.forEach(l => { if (l.date.slice(0, 7) === m) (byDay[l.date] = byDay[l.date] || new Set()).add(exOf(l.ex).group || '其他'); });
-  let cells = '';
-  for (let i = 0; i < off; i++) cells += '<div></div>';
-  for (let d = 1; d <= days; d++) {
-    const ds = m + '-' + pad(d), g = byDay[ds];
-    cells += `<div class="d ${S.calDay === ds ? 'sel' : ''} ${ds === today() ? 'today' : ''}" data-a="day" data-v="${ds}">${d}<div class="dots">${g ? [...g].map(x => `<span style="background:${分類色[x] || '#888'}"></span>`).join('') : ''}</div></div>`;
-  }
-  const mL = S.logs.filter(l => l.date.slice(0, 7) === m);
-  const dayN = Object.keys(byDay).length;
-  let h = `<div class="row"><button class="btn sm" data-a="mon" data-v="-1">‹</button><h1 class="sp" style="text-align:center;margin:0">${y} 年 ${mo} 月</h1><button class="btn sm" data-a="mon" data-v="1">›</button></div>
-  <div class="card" style="margin-top:10px"><div class="cal sub">${['一','二','三','四','五','六','日'].map(x => `<div>${x}</div>`).join('')}</div><div class="cal">${cells}</div>
-  <div class="chips sub" style="margin-top:8px;gap:10px">${分類.map(g => `<span><span style="display:inline-block;width:7px;height:7px;border-radius:50%;background:${分類色[g]};margin-right:3px"></span>${g}</span>`).join('')}</div></div>
-  <div class="grid2"><div class="stat"><span class="sub">本月訓練</span><b>${dayN} 天</b></div><div class="stat"><span class="sub">本月破紀錄</span><b>${mL.filter(l => l.pr).length} 次</b></div>
-  <div class="stat"><span class="sub">確定硬組</span><b>${mL.filter(l => l.hard === '是').length} 組</b></div><div class="stat"><span class="sub">正式組（含未填）</span><b>${mL.filter(l => l.type === '正式').length} 組</b></div></div>`;
-  if (S.calDay) {
-    const sm = daySummary(S.calDay);
-    h += `<div class="card" style="margin-top:10px">` + (sm ? `<h2>${S.calDay.slice(5).replace('-', '/')}　${sm.minutes ? sm.minutes + ' 分鐘' : ''}</h2>
-    <div class="list">${sm.exs.map(e => `<div class="it"><div class="sp"><div>${esc(e.ex)}</div><div class="sub">${e.sets.map(setLine).join(' · ')}</div></div></div>`).join('')}</div>
-    <div class="sec">各部位硬組數</div>${partBars(sm.parts)}${sm.prs.map(l => `<div class="hint ok">${esc(prText(l))}</div>`).join('')}` : `<div class="sub">${S.calDay.replace(/-/g, '/')} 沒有紀錄</div>`) + `</div>`;
-  }
-  return h;
 }
 
 /* ───── 分析 ───── */
@@ -2959,14 +2952,14 @@ function vAna() {
     return `<div class="it"><div class="sp"><div>${esc(r.ex)}</div><div class="sub">${r.eq}・${r.alg}　${r.a || '—'}${r.b ? `（前 ${r.b}）` : ''}</div></div>${spark(r.k, t)}${r.stuck ? '<span class="tag warn">停滯</span>' : ''}${arrow}</div>`;
   }).join('')}</div>` : '<div class="sub">近 8 週沒有可比較的紀錄</div>') + `<div class="sub" style="margin-top:6px">停滯：近 6 週練了 3 次以上，最近 3 次在重量、次數、還能做、硬組數、休息、動作品質都沒有比以前好（借力的組不算）</div></div>`;
   const gc = gainCounts(addDays(t, -27), t), gn = Object.values(gc).reduce((a, b) => a + b, 0);
-  h += `<div class="card"><h2>近 4 週的進步（共 ${gn} 次）</h2><div class="grid2" style="grid-template-columns:repeat(3,1fr)">${Object.entries(gc).map(([k, v]) => `<div class="stat"><span class="sub">${k}</span><b>${v}</b></div>`).join('')}</div><div class="sub" style="margin-top:6px">每個動作每次訓練跟自己以前比，哪一項變好就記一次</div></div>`;
+  h += fold('gain4', '近 4 週的進步', `<div class="grid2" style="grid-template-columns:repeat(3,1fr)">${Object.entries(gc).map(([k, v]) => `<div class="stat"><span class="sub">${k}</span><b>${v}</b></div>`).join('')}</div><div class="sub" style="margin-top:6px">每個動作每次訓練跟自己以前比，哪一項變好就記一次</div>`, `共 ${gn} 次`);
   // 校準
   const cal = {};
   S.logs.forEach(l => { if (l.cal != null && l.rir != null) (cal[l.ex] = cal[l.ex] || []).push(l.cal - l.rir); });
   const ce = Object.entries(cal);
-  h += `<div class="card"><h2>校準結果</h2>` + (ce.length ? ce.map(([ex, v]) => { const m = r1(v.reduce((a, b) => a + b, 0) / v.length); return `<div class="row" style="margin:4px 0"><span class="sp">${esc(ex)}</span><span class="sub">${v.length} 次　${m > 0 ? `平均少估 ${m} 下` : m < 0 ? `平均多估 ${-m} 下` : '估得很準'}</span></div>`; }).join('') : '<div class="sub">還沒有校準組。記組時點「校準」，填完還能做幾下後真的做到不行，再回報實際多做了幾下。</div>') + `</div>`;
+  if (modOn('校準')) h += `<div class="card"><h2>校準結果</h2>` + (ce.length ? ce.map(([ex, v]) => { const m = r1(v.reduce((a, b) => a + b, 0) / v.length); return `<div class="row" style="margin:4px 0"><span class="sp">${esc(ex)}</span><span class="sub">${v.length} 次　${m > 0 ? `平均少估 ${m} 下` : m < 0 ? `平均多估 ${-m} 下` : '估得很準'}</span></div>`; }).join('') : '<div class="sub">還沒有校準組。記組時點「校準」，填完還能做幾下後真的做到不行，再回報實際多做了幾下。</div>') + `</div>`;
   // 驗證
-  h += `<div class="card"><h2>驗證</h2>` + (S.tests.length ? S.tests.map(vTest).join('') : '<div class="sub">還沒有進行中的驗證。</div>') + `<button class="btn" data-a="newTest" style="margin-top:8px">新增驗證</button>${S._testForm ? vTestForm() : ''}</div>`;
+  if (modOn('驗證')) h += `<div class="card"><h2>驗證</h2>` + (S.tests.length ? S.tests.map(vTest).join('') : '<div class="sub">還沒有進行中的驗證。</div>') + `<button class="btn" data-a="newTest" style="margin-top:8px">新增驗證</button>${S._testForm ? vTestForm() : ''}</div>`;
   // 身體數據
   h += vBody();
   return h;
@@ -2987,12 +2980,10 @@ function periodCard() {
   const chips = [['w', '本週'], [7, '7 天'], [14, '14 天'], [28, '4 週']];
   return `<div class="card"><div class="row" style="gap:6px;flex-wrap:wrap">${chips.map(([v, l]) => `<button class="chip ${(v === 'w' ? anaWeekDays() : v) === n ? 'on' : ''}" data-a="anaP" data-v="${v}">${l}</button>`).join('')}
     <span class="sp"></span><label class="sub" style="white-space:nowrap">每週目標 <select id="anaTg" class="txt" style="width:auto;display:inline-block;padding:4px 6px">${目標選項.map(x => `<option value="${x}" ${x === tg ? 'selected' : ''}>${x} 組</option>`).join('')}</select></label></div>
-  <div class="row" style="margin:10px 0 2px;gap:10px"><input type="range" id="anaSl" min="1" max="56" step="1" value="${n}" style="flex:1"><b id="anaLab" style="min-width:96px;text-align:right"></b></div>
-  <div id="anaBody"></div>${Object.entries(範本建議目標).some(([p, n]) => partTarget(p) !== n) ? `<button class="chip" data-a="anaTplTg" style="margin-top:10px">套用加量版每週目標（${Object.entries(範本建議目標).map(([p, n]) => p + ' ' + n).join('、')}）</button>` : ''}</div>`;
+  <div id="anaBody"></div>${Object.entries(範本建議目標).some(([p, n]) => partTarget(p) !== n) ? `<button class="chip" data-a="anaTplTg" style="margin-top:10px;white-space:normal;text-align:left">套用加量版每週目標（${Object.entries(範本建議目標).map(([p, n]) => p + ' ' + n).join('、')}）</button>` : ''}</div>`;
 }
 function periodBody() {
   const n = S.anaDays || anaWeekDays(), t = today(), from = addDays(t, -(n - 1)), k7 = n / 7, PT = partTargets();
-  const lab = $('anaLab'); if (lab) lab.textContent = n === anaWeekDays() ? `本週（${n} 天）` : `近 ${n} 天`;
   document.querySelectorAll('[data-a=anaP]').forEach(b => b.classList.toggle('on', (b.dataset.v === 'w' ? anaWeekDays() : Number(b.dataset.v)) === n));
   const c = {}, hard = {}, prim = {}, last = {}, exs = {}, days = new Set();
   部位.forEach(p => { c[p] = 0; hard[p] = 0; prim[p] = 0; });
@@ -3043,7 +3034,7 @@ function periodBody() {
 function vBody() {
   const B = S.body, a = B[B.length - 2], b = B[B.length - 1];
   const items = [['體重','weight','kg'],['骨骼肌','smm','kg'],['體脂率','pbf','%'],['左臂','la','kg'],['右臂','ra','kg'],['軀幹','trunk','kg'],['左腿','ll','kg'],['右腿','rl','kg']];
-  let h = `<div class="card"><h2>身體數據</h2>`;
+  let h = '';
   if (b) {
     h += `<div class="sub">${b.date.replace(/-/g, '/')} ${b.time || ''}${a ? `　對比 ${a.date.replace(/-/g, '/')}（${daysBetween(a.date, b.date)} 天）` : ''}</div><div class="grid2" style="margin-top:6px">${items.filter(([, k]) => b[k] != null).map(([n, k, u]) => {
       const d = a && a[k] != null ? r1(b[k] - a[k]) : null;
@@ -3059,7 +3050,7 @@ function vBody() {
   const ed = S._bodyEdit != null ? B[S._bodyEdit] : null;
   h += ed ? '' : `<button class="btn" data-a="bodyForm" style="margin-top:8px">新增量測</button>`;
   if (S._bodyForm || ed) h += `${ed ? `<div class="sub" style="margin-top:8px"><b>修改 ${ed.date.replace(/-/g, '/')} 這筆</b></div>` : ''}<div class="frm">${[['日期','date','date',today()],['時間','time','time',hm()]].concat(items.map(([n, k]) => [n, k, 'number', ''])).concat([['體脂肪 kg','fat','number',''],['除脂體重','ffm','number','']]).map(([n, k, ty, v]) => `<div><label>${n}</label><input id="bf_${k}" type="${ty}" ${ty === 'number' ? 'inputmode="decimal" step="0.1"' : ''} value="${ed ? (ed[k] == null ? '' : ed[k]) : v}"></div>`).join('')}</div><button class="btn pri" data-a="saveBody" style="margin-top:8px">${ed ? '儲存修改' : '儲存量測'}</button>${ed ? `<div class="row" style="gap:8px;margin-top:8px"><button class="chip bigc sp" data-a="bodyCancel">取消</button><button class="chip bigc sp" data-a="bodyDel" style="color:#D33F3F${S.delArm === 'body' ? ';background:#D33F3F;color:#fff' : ''}">${S.delArm === 'body' ? '再按一次確定刪除' : '刪除這筆'}</button></div>` : ''}<div class="sub" style="margin-top:4px">只填有的就好。各部位肌肉填了，人物會分手臂、軀幹、腿分開校正。</div>`;
-  return h + `</div>`;
+  return fold('body', '身體數據', h, b ? `${b.date.slice(5).replace('-', '/')}${b.weight != null ? `・${b.weight} kg` : ''}` : '還沒有', S._bodyForm || !!ed);
 }
 function vTest(tst, i) {
   const len = Math.max(1, Math.round((new Date(tst.end) - new Date(tst.start)) / 864e5));
@@ -3091,26 +3082,33 @@ function vTestForm() {
 const 介面風格 = [['原本', '簡潔白底、黑色按鈕', ['#f6f5f2', '#ffffff', '#1f1f1d', '#185FA5']], ['運動', '橘色、粗字、圓角，有力量感', ['#f1f3f6', '#ffffff', '#FF5A1F', '#14161a']],
   ['紙本', '米色紙張、襯線字，像訓練筆記本', ['#efe8dc', '#fbf7ef', '#3b2f24', '#8A4B1F']], ['玻璃', '漸層背景、半透明卡片、藍紫色', ['#e4e2fb', '#ffffffb8', '#5B4BDB', '#3FA9FF']]];
 function setUI(n) { if (n === '原本') { delete document.documentElement.dataset.ui; ls.set('tl_ui', ''); } else { document.documentElement.dataset.ui = n; ls.set('tl_ui', n); } F3.theme(); }
-// 設定頁分組（記錄／人物／顯示／資料），可以收合；收起來的組記在這台裝置（tl_sclose）
-function sOpen(g) { return ls.get('tl_sclose', []).includes(g) ? '' : ' open'; }
+// 設定頁分組，平常只開「記錄」；打開的組記在這台裝置（tl_sopen）
+function sOpen(g) { return ls.get('tl_sopen', ['記錄']).includes(g) ? ' open' : ''; }
 document.addEventListener('toggle', e => { const d = e.target; if (!d.classList || !d.classList.contains('sgrp')) return;
-  const c = new Set(ls.get('tl_sclose', [])); if (d.open) c.delete(d.dataset.g); else c.add(d.dataset.g); ls.set('tl_sclose', [...c]); }, true);
+  const o = new Set(ls.get('tl_sopen', ['記錄'])); if (d.open) o.add(d.dataset.g); else o.delete(d.dataset.g); ls.set('tl_sopen', [...o]); }, true);
 function vSettings() {
   const st = S.settings;
   return `<h1>設定</h1><div class="sub" style="margin:-6px 0 10px">目前版本 ${版本}</div>
-  <details class="sgrp" data-g="記錄"${sOpen('記錄')}><summary>記錄</summary>
+  <details class="sgrp" data-g="記錄"${sOpen('記錄')}><summary>記錄<span class="sub">範本、休息時間</span></summary>
   <div class="card"><h2>訓練範本</h2><div class="sub">${S.tpls.length} 個範本・開始訓練時可以直接選</div><button class="btn" data-a="tpls" style="margin-top:8px">管理範本</button></div>
   <div class="card"><h2>「還能做」的選項</h2><div class="chips">${['5級','3級'].map(v => `<button class="chip ${(st['還能做選項'] || '5級') === v ? 'on' : ''}" data-a="set" data-k="還能做選項" data-v="${v}">${v === '5級' ? '0／1／2／3／4+' : '到底了／還有1～2下／還很多'}</button>`).join('')}</div></div>
-  <div class="card"><h2>校準</h2><div class="sub">打開後，記組畫面會多一個「校準」按鈕</div><div class="chips" style="margin-top:6px">${['否','是'].map(v => `<button class="chip ${(st['顯示校準'] || '否') === v ? 'on' : ''}" data-a="set" data-k="顯示校準" data-v="${v}">${v === '是' ? '顯示' : '不顯示'}</button>`).join('')}</div></div>
-  <div class="card"><h2>硬組門檻</h2><div class="sub">還能做幾下以內算硬組</div><div class="chips" style="margin-top:6px">${['1','2','3'].map(v => `<button class="chip ${(st['硬組門檻'] || '3') === v ? 'on' : ''}" data-a="set" data-k="硬組門檻" data-v="${v}">${v} 下以內</button>`).join('')}</div></div>
-  <div class="card"><h2>預設目標</h2><div class="sub">沒有個別設定的動作，下一組重量建議用這個目標</div><div class="chips" style="margin-top:6px">${['0-1','1-2','2-3'].map(v => `<button class="chip ${(st['目標還能做'] || '1-2') === v ? 'on' : ''}" data-a="set" data-k="目標還能做" data-v="${v}">還能做 ${v.replace('-', '～')} 下</button>`).join('')}</div></div>
   <div class="card"><h2>預設休息時間</h2>${[['大動作休息秒', 120], ['小動作休息秒', 90]].map(([k, d]) => `<div class="row" style="margin:6px 0"><span class="sp">${k.replace('休息秒', '')}</span><button class="chip" data-a="restDef" data-k="${k}" data-v="-15">−15</button><b style="width:52px;text-align:center">${fmtS(Number(st[k] || d))}</b><button class="chip" data-a="restDef" data-k="${k}" data-v="15">+15</button></div>`).join('')}<div class="sub">記組時按 −15／+15，會另外記住那個動作自己的休息時間</div>
   <div class="row" style="margin-top:10px;gap:6px"><span class="sp">時間到自動開始下一組<div class="sub">最後倒數 3、2、1，倒數完計時器自己收掉</div></span>${['是','否'].map(x => `<button class="chip ${(st['休息自動開始'] || '是') === x ? 'on' : ''}" data-a="set" data-k="休息自動開始" data-v="${x}">${x === '是' ? '開' : '關'}</button>`).join('')}</div></div>
   <div class="card"><h2>自動結算</h2><div class="row" style="margin:6px 0"><span class="sp">多久沒有新紀錄就結算</span><button class="chip" data-a="autoMin" data-v="-5">−5</button><b style="width:60px;text-align:center">${Number(st['自動結算分鐘'] || 20)} 分</b><button class="chip" data-a="autoMin" data-v="5">+5</button></div><div class="sub">打開跑步記錄頁之後、還沒存之前不會自動結算；結算後再加組會接著算</div></div>
-  <div class="card"><h2>次數範圍</h2><div class="sub">進步階梯用：做到上限就建議加重</div>${[['大動作次數','6-10',['5-8','6-10','8-12']],['小動作次數','10-15',['8-12','10-15','12-20']]].map(([k, d, opts]) => `<div class="row" style="margin-top:6px"><span style="width:52px">${k.slice(0, 3)}</span><div class="chips">${opts.map(v => `<button class="chip ${(st[k] || d) === v ? 'on' : ''}" data-a="set" data-k="${k}" data-v="${v}">${v.replace('-', '～')} 下</button>`).join('')}</div></div>`).join('')}</div>
   </details>
-  <details class="sgrp" data-g="人物"${sOpen('人物')}><summary>人物</summary>
+  <details class="sgrp" data-g="外觀"${sOpen('外觀')}><summary>外觀<span class="sub">皮膚、風格、字體</span></summary>
+  <div class="card"><h2>介面風格</h2><div class="uipick">${介面風格.map(([n, d, c]) => `<button class="${(ls.get('tl_ui', '') || '原本') === n ? 'on' : ''}" data-a="uiSet" data-v="${n}"><div class="sw">${c.map(x => `<i style="background:${x}"></i>`).join('')}</div><b>${n}</b><div class="sub">${d}</div></button>`).join('')}</div><div class="sub" style="margin-top:6px">淺色、深色都會跟著手機；每台裝置分開記</div></div>
+  <div class="card"><h2>字體大小</h2><div class="row" style="gap:6px;flex-wrap:wrap">${字級.map(([n, v]) => `<button class="chip ${Number(ls.get('tl_fs', 1.15)) === v ? 'on' : ''}" style="flex:1;min-height:42px" data-a="fontSz" data-v="${v}">${n}</button>`).join('')}</div><div class="sub" style="margin-top:6px">iPhone 會再跟著手機「設定 → 顯示與亮度 → 文字大小」放大縮小；每台裝置分開記</div></div>
   <div class="card"><h2>人物皮膚</h2><div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap">${Object.keys(FIG_SKINS).map(n => `<button class="chip" style="flex:1 1 28%;min-height:40px" data-a="skin" data-v="${n}"${(st['人物皮膚'] || '基礎') === n ? ' data-on="1"' : ''}>${n}</button>`).join('')}</div><div class="row" style="margin-top:10px;gap:6px"><span class="sp">肌纖維細紋<div class="sub">肌肉上順著纖維方向的細紋，練得多的地方明顯一點</div></span>${['是','否'].map(x => `<button class="chip ${(st['肌纖維'] || '是') === x ? 'on' : ''}" data-a="set" data-k="肌纖維" data-v="${x}">${x === '是' ? '開' : '關'}</button>`).join('')}</div><div class="row" style="margin-top:10px;gap:6px"><span class="sp">記組時部位圖跟著做動作<div class="sub">彎舉、推、蹲、硬舉…照動作名稱自動配</div></span>${['是','否'].map(x => `<button class="chip ${(st['動作示範'] || '是') === x ? 'on' : ''}" data-a="set" data-k="動作示範" data-v="${x}">${x === '是' ? '開' : '關'}</button>`).join('')}</div></div>
+  <div class="card"><h2>名稱</h2><input class="txt" id="nm" value="${esc(st['名稱'] || '訓練記錄')}"><button class="btn sm" data-a="saveName" style="margin-top:8px">儲存名稱</button></div>
+  </details>
+  <details class="sgrp" data-g="模組"${sOpen('模組')}><summary>模組<span class="sub">成就、校準、驗證</span></summary>
+  <div class="card"><div class="sub">用不到就關掉，畫面會乾淨一點；資料都留著，打開就回來</div>${Object.entries(模組).map(([n, m]) => `<div class="row" style="margin-top:10px;gap:6px"><span class="sp">${n}<div class="sub">${m.desc}</div></span>${['是','否'].map(x => `<button class="chip ${(modOn(n) ? '是' : '否') === x ? 'on' : ''}" data-a="mod" data-k="${n}" data-v="${x}">${x === '是' ? '開' : '關'}</button>`).join('')}</div>`).join('')}</div>
+  </details>
+  <details class="sgrp" data-g="進階"${sOpen('進階')}><summary>進階<span class="sub">門檻、目標、人物成長</span></summary>
+  <div class="card"><h2>硬組門檻</h2><div class="sub">還能做幾下以內算硬組</div><div class="chips" style="margin-top:6px">${['1','2','3'].map(v => `<button class="chip ${(st['硬組門檻'] || '3') === v ? 'on' : ''}" data-a="set" data-k="硬組門檻" data-v="${v}">${v} 下以內</button>`).join('')}</div></div>
+  <div class="card"><h2>預設目標</h2><div class="sub">沒有個別設定的動作，下一組重量建議用這個目標</div><div class="chips" style="margin-top:6px">${['0-1','1-2','2-3'].map(v => `<button class="chip ${(st['目標還能做'] || '1-2') === v ? 'on' : ''}" data-a="set" data-k="目標還能做" data-v="${v}">還能做 ${v.replace('-', '～')} 下</button>`).join('')}</div></div>
+  <div class="card"><h2>次數範圍</h2><div class="sub">進步階梯用：做到上限就建議加重</div>${[['大動作次數','6-10',['5-8','6-10','8-12']],['小動作次數','10-15',['8-12','10-15','12-20']]].map(([k, d, opts]) => `<div class="row" style="margin-top:6px"><span style="width:52px">${k.slice(0, 3)}</span><div class="chips">${opts.map(v => `<button class="chip ${(st[k] || d) === v ? 'on' : ''}" data-a="set" data-k="${k}" data-v="${v}">${v.replace('-', '～')} 下</button>`).join('')}</div></div>`).join('')}</div>
   <div class="card"><h2>人物成長強度</h2>
     <div class="sub">重訓</div><div class="row" style="gap:6px;margin:4px 0 10px;flex-wrap:wrap">${[[0.5,'0.5×'],[0.75,'0.75×'],[1,'標準'],[1.5,'1.5×'],[2,'2×']].map(([v, n]) => `<button class="chip" style="flex:1;min-height:40px" data-a="grow" data-k="人物成長倍率" data-v="${v}">${n}</button>`).join('').replace(`data-v="${Number(st['人物成長倍率'] || 1)}"`, `data-v="${Number(st['人物成長倍率'] || 1)}" data-on="1"`)}</div>
     <div class="sub">跑步</div><div class="row" style="gap:6px;margin-top:4px;flex-wrap:wrap">${[[0,'不影響'],[0.5,'0.5×'],[1,'標準'],[2,'2×']].map(([v, n]) => `<button class="chip" style="flex:1;min-height:40px" data-a="grow" data-k="跑步成長倍率" data-v="${v}">${n}</button>`).join('').replace(`data-v="${Number(st['跑步成長倍率'] ?? 1)}"`, `data-v="${Number(st['跑步成長倍率'] ?? 1)}" data-on="1"`)}</div>
@@ -3118,15 +3116,11 @@ function vSettings() {
   <div class="card"><h2>人物</h2><div class="sub">InBody 進來時，上次量測後多長出來的部分保留多少（真的有長的部位全部保留）</div><div class="chips" style="margin-top:6px">${['0.3','0.5','0.7'].map(v => `<button class="chip ${(st['人物保留比例'] || '0.5') === v ? 'on' : ''}" data-a="set" data-k="人物保留比例" data-v="${v}">${Number(v) * 100}%</button>`).join('')}</div>
   <div class="sub" style="margin-top:8px">起始肌肉量（從 ${(st['人物起算日'] || today()).replace(/-/g, '/')} 起算成長）</div><div class="chips" style="margin-top:6px">${[['0.15','偏瘦'],['0.3','一般'],['0.45','有底子']].map(([v, n]) => `<button class="chip ${(st['人物底子'] || '0.3') === v ? 'on' : ''}" data-a="set" data-k="人物底子" data-v="${v}">${n}</button>`).join('')}</div></div>
   </details>
-  <details class="sgrp" data-g="顯示"${sOpen('顯示')}><summary>顯示</summary>
-  <div class="card"><h2>名稱</h2><input class="txt" id="nm" value="${esc(st['名稱'] || '訓練記錄')}"><button class="btn sm" data-a="saveName" style="margin-top:8px">儲存名稱</button></div>
-  <div class="card"><h2>介面風格</h2><div class="uipick">${介面風格.map(([n, d, c]) => `<button class="${(ls.get('tl_ui', '') || '原本') === n ? 'on' : ''}" data-a="uiSet" data-v="${n}"><div class="sw">${c.map(x => `<i style="background:${x}"></i>`).join('')}</div><b>${n}</b><div class="sub">${d}</div></button>`).join('')}</div><div class="sub" style="margin-top:6px">淺色、深色都會跟著手機；每台裝置分開記</div></div>
-  <div class="card"><h2>字體大小</h2><div class="row" style="gap:6px;flex-wrap:wrap">${字級.map(([n, v]) => `<button class="chip ${Number(ls.get('tl_fs', 1.15)) === v ? 'on' : ''}" style="flex:1;min-height:42px" data-a="fontSz" data-v="${v}">${n}</button>`).join('')}</div><div class="sub" style="margin-top:6px">iPhone 會再跟著手機「設定 → 顯示與亮度 → 文字大小」放大縮小；每台裝置分開記</div></div>
-  </details>
-  <details class="sgrp" data-g="資料"${sOpen('資料')}><summary>資料・秒開版・給別人用</summary>
-  ${speedCard()}${pwaCard()}
+  <details class="sgrp" data-g="資料"${sOpen('資料')}><summary>資料<span class="sub">秒開版、重新讀取</span></summary>
+  ${pwaCard()}
   <button class="btn" data-a="reload">重新讀取資料</button>
-  <div class="sub" style="margin:10px 2px">給別人用：在試算表的 Apps Script 執行「建立空白範本」，會複製一份只留動作清單的新試算表。</div></details>`;
+  <div class="sub" style="margin:10px 2px">給別人用：在試算表的 Apps Script 執行「建立空白範本」，會複製一份只留動作清單的新試算表。</div>
+  </details>`;
 }
 
 /* ───── 秒開版（PWA） ───── */
@@ -3168,16 +3162,6 @@ document.addEventListener('click', ev => {
   }
 });
 
-// 這台裝置最近幾次開 App 的速度（從 Google 把畫面交給 App 開始算；Google 自己的轉圈時間量不到）
-function speedCard() {
-  let L = []; try { L = JSON.parse(localStorage.getItem('tl_speed') || '[]'); } catch (e) {}
-  if (!L.length) return '';
-  const s = ms => ms == null ? '—' : (ms / 1000).toFixed(1) + ' 秒';
-  return `<div class="card"><h2>開 App 速度（這台裝置）</h2><div class="list">${L.slice().reverse().map(x => { const d = new Date(x.t);
-    return `<div class="it" style="display:block"><div class="row"><span class="sp">${pad(d.getMonth() + 1)}/${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}</span><span class="sub">模型：${x.src || '—'}</span></div><div class="sub">資料 ${s(x.at.data)}（${x.data || '—'}）・3D 引擎 ${s(x.at.three)}・模型 ${s(x.at.model)}・人物出現 ${s(x.at.build)}</div></div>`; }).join('')}</div>
-  <div class="sub" style="margin-top:6px">${window.__PWA ? '秒開版：從按下圖示開始算' : '從 Google 把畫面交給 App 開始算。按下圖示到這之前，Google 自己的轉圈（啟動伺服器、送出網頁）量不到'}</div></div>`;
-}
-
 /* ───── 自訂動作 ───── */
 function vCustom() {
   const f = S.customForm;
@@ -3218,7 +3202,7 @@ document.addEventListener('touchend', () => {
 });
 document.addEventListener('input', ev => {
   if (ev.target.id === 'q') filterPick();
-  if (ev.target.id === 'anaSl') { S.anaDays = Number(ev.target.value); periodBody(); }   // 拉橫桿只更新下面，不重畫整頁
+
 });
 document.addEventListener('change', ev => {
   const se = ev.target.dataset && ev.target.dataset.se;
@@ -3286,6 +3270,8 @@ document.addEventListener('click', ev => {
       else if (k.field === 'km') c.km = n; else if (k.field === 'sec') c.sec = n == null ? 0 : Math.min(59, Math.round(n)); else c[k.field] = n == null ? null : Math.round(n);
       S.kp = null; if (k.field === 'r' && askRir()) S.rirAsk = true; render(); break; }
     case 'rir': { const n = Number(v); c.rir = c.rir === n ? null : n; render(); break; }
+    case 'more': { c.more = !c.more; render(); const m = document.querySelector('.morerow'); if (m) m.scrollIntoView({ block:'center' }); break; }   // 捲上來，不被底部按鈕列蓋住
+    case 'mod': modSet(k, v === '是'); render(); break;
     case 'warm': c.warm = !c.warm; render(); break;
     case 'qual': c.q = c.q === v ? '' : v; render(); break;
     case 'bodyForm': S._bodyForm = !S._bodyForm; S._bodyEdit = null; render(); break;
@@ -3326,7 +3312,7 @@ document.addEventListener('click', ev => {
     case 'skin': S.settings['人物皮膚'] = v; sendQ('api_saveSetting', ['人物皮膚', v], '人物皮膚'); F3.theme(); render(); break;
     case 'grow': S.settings[k] = v; sendQ('api_saveSetting', [k, v], k); F3.applyData(true); render(); toast('人物成長已重新計算'); break;
     case 'stEdit': break;
-    case 'anaP': S.anaDays = v === 'w' ? anaWeekDays() : Number(v); { const sl = $('anaSl'); if (sl) sl.value = S.anaDays; } periodBody(); break;
+    case 'anaP': S.anaDays = v === 'w' ? anaWeekDays() : Number(v); periodBody(); break;
     case 'anaOpen': S.anaOpen = S.anaOpen === v ? null : v; periodBody(); break;
     case 'ptg': setPartTarget(v, k === '0' ? null : partTarget(v) + Number(k)); periodBody(); break;
     case 'lvClose': lvClose(); break;
@@ -3335,7 +3321,7 @@ document.addEventListener('click', ev => {
     case 'autoMin': { const n = Math.max(5, Math.min(90, Number(S.settings['自動結算分鐘'] || 20) + Number(v))); S.settings['自動結算分鐘'] = String(n); sendQ('api_saveSetting', ['自動結算分鐘', String(n)], '自動結算分鐘'); render(); break; }
     case 'restGo': S.hints = []; restStop(); toast('開始下一組'); break;
     case 'side': c.side = v === '單手' ? '單手' : ''; render(); break;
-    case 'ssAdd': if (!S.cur) break; S.pickSS = true; S.changing = false; S.kp = null; S.screen = 'pick'; render(); window.scrollTo(0, 0); break;
+    case 'ssAdd': if (!S.cur) break; S.cur.more = false; S.pickSS = true; S.changing = false; S.kp = null; S.screen = 'pick'; render(); window.scrollTo(0, 0); break;
     case 'ssTab': ssSwitch(Number(v)); render(); break;
     case 'obName': { const n = ($('obName').value || '').trim(); if (n) { S.settings['名稱'] = n; sendQ('api_saveSetting', ['名稱', n], '名稱'); toast('名稱已儲存'); render(); } break; }
     case 'obDone': { const n = $('obName') && $('obName').value.trim(); if (n && n !== S.settings['名稱']) { S.settings['名稱'] = n; sendQ('api_saveSetting', ['名稱', n], '名稱'); }
@@ -3345,7 +3331,7 @@ document.addEventListener('click', ev => {
     case 'pickJump': { const el = $('pg_' + v); if (el) window.scrollTo({ top:el.getBoundingClientRect().top + window.scrollY - 64, behavior:'smooth' }); break; }
     case 'ssKp': { ssSwitch(Number(k)); const c2 = S.cur; c2.eqOpen = false; S.kp = { field:v, val:String(v === 'w' ? (c2.w == null ? '' : fmtW(c2.w)) : (c2.r == null ? '' : c2.r)), fresh:true }; render(); break; }
     case 'ssSave': ssSwitch(Number(v)); if (askRir()) { S.rirAsk = true; render(); } else save(); break;
-    case 'split': if (!c.split) { c._r = c.r; c.split = true; c.segs = []; c.r = null; } else { c.split = false; c.r = c.segs && c.segs.length ? c.segs.reduce((a, b) => a + b, 0) : c._r; c.segs = []; } render(); break;
+    case 'split': c.more = false; if (!c.split) { c._r = c.r; c.split = true; c.segs = []; c.r = null; } else { c.split = false; c.r = c.segs && c.segs.length ? c.segs.reduce((a, b) => a + b, 0) : c._r; c.segs = []; } render(); break;
     case 'segUndo': c.segs.pop(); c.r = c.segs.length ? c.segs.reduce((a, b) => a + b, 0) : null; render(); break;
     case 'ssEnd': if (S.ss) { S.cur = S.ss.cur[S.ss.turn]; S.ss = null; } resumeRest(); render(); break;
     case 'demoOpen': F3.demoUnfold(v); render(); break;
@@ -3356,7 +3342,6 @@ document.addEventListener('click', ev => {
     case 'endDone': { if (S._newAch && S._newAch.length) { const seen = achSeen(); S._newAch.forEach(x => seen.add(x)); saveSeen(seen); } S._newAch = null; S.timer = null;
       if (DAY() === today()) { const g = curSess(today()); if (g) saveSession({ date:today(), n:g.n, start:g.start, end:hm() }); if (S.plan) { S.plan = null; savePlan(); } }
       S.screen = 'home'; render(); window.scrollTo(0, 0); break; }
-    case 'day': S.calDay = v; render(); break;
     case 'mon': { const m = S.calMonth || today().slice(0, 7); const d = new Date(m + '-01T00:00:00'); d.setMonth(d.getMonth() + Number(v)); S.calMonth = ymd(d).slice(0, 7); S.calDay = null; render(); break; }
     case 'set': S.settings[k] = v; sendQ('api_saveSetting', [k, v], k); if (k === '肌纖維') F3.theme(); if (k === '硬組門檻') { S.logs.forEach(l => l.hard = hardOf(l.type, l.rir, l.est)); flags(); } render(); break;
     case 'restDef': { const n = Math.max(30, Number(S.settings[k] || (k.startsWith('大') ? 120 : 90)) + Number(v)); S.settings[k] = String(n); sendQ('api_saveSetting', [k, String(n)], k); render(); break; }
