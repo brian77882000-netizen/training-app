@@ -262,7 +262,7 @@ const MD = (() => {
 
 /* ───── 基本資料 ───── */
 const 部位 = ['胸','背','前三角','側三角','後三角','二頭','三頭','前臂','腹','股四頭','腿後','臀','小腿'];
-const 版本 = '6.24（12/22 畫面精簡、模組開關）';
+const 版本 = '6.25（12/27 訓練組：增肌＋半馬，重訓／路跑兩層選）';
 const 分類 = ['胸','背','肩','手臂','腿','核心','有氧'];
 const 分類色 = {'胸':'#D85A30','背':'#7F77DD','肩':'#BA7517','手臂':'#D4537E','腿':'#1D9E75','核心':'#888780','有氧':'#378ADD'};
 const 器材表 = {'插片機械':['整台','單邊'],'槓片機械':['單邊','兩邊合計'],'槓鈴':['含槓','不含槓'],'史密斯':['不含槓','含槓'],'啞鈴':['每顆','兩顆合計'],'繩索':['整台','單邊'],'自體重':['自體重','加重','輔助']};
@@ -2129,11 +2129,11 @@ function vDay() {
       return `<div class="it" data-a="openEx" data-v="${esc(e.ex)}"><div class="sp"><div>${esc(e.ex)}</div><div class="sub">${e.sets.map(setLine).join(' · ')}</div></div>${hard ? `<span class="tag ok">硬組 ${hard}</span>` : ''}</div>`;
     }).join('') + `</div>`;
   } else if (!planOn()) h += `<div class="card sub" style="margin-top:10px;text-align:center">${d === today() ? '今天還沒開始' : '這天沒有紀錄，可以補記'}</div>`;
-  const useTpl = d === today() && S.tpls.some(t => t.items.some(x => x.on));
+  const useTpl = d === today() && pickOn();
   const wt = sm && sm.L.some(l => l.type !== '有氧');   // 有重訓紀錄（只有跑步的話照樣可以選範本）
   if (planOn()) { const j = planNextIdx(); if (j >= 0) h += `<button class="btn pri" data-a="planNext" style="margin-top:10px">${sm ? '下一個' : '開始'}：${esc(S.plan.items[j].ex)}</button>`; }
   else h += `<button class="btn pri" data-a="go" data-v="${!wt && useTpl ? 'tplpick' : 'pick'}" style="margin-top:10px">${wt ? '加動作' : sm && d === today() ? '開始重訓' : d === today() ? '開始訓練' : '補記動作'}</button>`;
-  if (wt && useTpl && !planOn()) h += `<button class="btn" data-a="go" data-v="tplpick" style="margin-top:8px">改用範本</button>`;
+  if (useTpl && (planOn() ? S.plan.pack && planNextIdx() < 0 : wt)) h += `<button class="btn" data-a="go" data-v="tplpick" style="margin-top:8px">${packOn() ? '再選一個（重訓／路跑）' : '改用範本'}</button>`;
   if (sm) h += d === today() ? `<button class="btn fin" data-a="go" data-v="summary" style="margin-top:10px">✓ 結束訓練</button>` : `<button class="btn" data-a="go" data-v="summary" style="margin-top:8px">看這天的摘要</button>`;
   if (!sm && d === today()) { const last = S.logs.filter(l => l.date < d); if (last.length) { const ld = last[last.length - 1].date; h += `<div class="sec" style="text-align:center">上次訓練：${ld.replace(/-/g, '/')}（${daysBetween(ld, d)} 天前）</div>`; } }
   return h;
@@ -2228,6 +2228,80 @@ function recHTML(r, act, i) {
   return `<div class="rec"><span class="sub">${r.why}，可以換成：</span>${r.alt.map(n => `<button class="chip" data-a="${act}" data-v="${i}" data-k="${esc(n)}">${esc(n)}</button>`).join('')}</div>`;
 }
 
+/* ───── 訓練組：好幾週的菜單，按「訓練」→ 訓練組 → 重訓／路跑 → 挑一個 ─────
+   內容寫在程式裡（只放通用的組數、距離，不放個人紀錄）；每週的組數由 packLift 照週次調整
+   設定鍵：訓練組（否＝不顯示）、一般範本（是＝顯示，預設關）、訓練組開始日（星期一）、訓練組紀錄 [[日期, 代號]…] */
+const PK = (ex, sets, reps, note, ss, kind) => ({ ex, sets, reps, note:note || '', ss:ss || '', kind:kind || '組數×次數', on:true });
+const 訓練組 = {
+  name:'增肌＋半馬', weeks:11, desc:'每週重訓 4 天、跑步 3 次，照週次自動調整',
+  // 每週重點
+  wk:['先找回手感，組數少一點', '照表練，能加重就加', '照表練，能加重就加', '照表練，能加重就加', '星期二測 5K，決定比賽配速', '減量週：組數減半、重量不變', '腿的重量維持，上半身繼續加', '腿的重量維持，上半身繼續加', '跑量最高的一週，睡飽', '開始減量，腿在星期四前練完', '比賽週：不練腿，星期日比賽'],
+  lift:[
+    { id:'A', name:'A 胸＋三頭＋三角', day:'一', items:[PK('上斜啞鈴臥推', 4, '8-12', '留 1–2 下'), PK('機械坐姿飛鳥', 3, '12-15', '留 1 下'), PK('啞鈴側平舉', 4, '12-20', '留 0–1 下', '①'), PK('滑輪面拉', 3, '12-20', '留 1 下', '①'), PK('呂小軍飛鳥', 4, '12-20', '留 0–1 下', '②'), PK('啞鈴過頭三頭伸展', 4, '10-15', '留 1 下', '②')] },
+    { id:'B', name:'B 背＋二頭', day:'三', items:[PK('引體向上', null, '20', '每組留 1 下，組間休息 2 分鐘', '', '累積次數'), PK('機械槓片下拉', 2, '8-12', '留 1–2 下'), PK('機械坐姿划船', 4, '8-12', '留 1–2 下'), PK('啞鈴上斜二頭彎舉', 3, '8-12', '留 0–1 下', '①'), PK('啞鈴側平舉', 3, '12-20', '留 0–1 下', '①'), PK('啞鈴槌型二頭彎舉', 4, '10-12', '留 1 下')] },
+    { id:'C', name:'C 腿＋核心', day:'四', items:[PK('槓鈴深蹲', 3, '6-8', '留 2 下'), PK('羅馬尼亞硬舉', 3, '8-10', '留 2 下'), PK('機械腿部推舉', 3, '10-12', '留 2 下'), PK('坐姿提踵', 4, '15-20', '留 1 下'), PK('槓片屈體', 3, '8-12', '留 1 下')] },
+    { id:'D', name:'D 上半身補量', day:'六', items:[PK('平板啞鈴臥推', 3, '8-12', '留 1–2 下', '①'), PK('機械坐姿划船', 3, '10-12', '留 1–2 下', '①'), PK('啞鈴側平舉', 4, '12-20', '留 0–1 下', '②'), PK('滑輪面拉', 2, '12-20', '留 1 下', '②'), PK('啞鈴二頭彎舉', 4, '8-12', '留 1 下', '③'), PK('啞鈴過頭三頭伸展', 4, '10-15', '留 1 下', '③')] }],
+  // 路跑：每週 [星期二, 星期六, 星期日]，每個 [名稱, 公里, 怎麼跑]；null＝那週不跑
+  run:[
+    [['輕鬆跑＋加速', 4, '輕鬆跑，最後 6 趟 20 秒加速'], ['輕鬆跑', 4], ['長跑', 8]],
+    [['間歇', 6, '4 趟 × 3 分鐘 @5:20–5:30，中間休 2 分'], ['輕鬆跑', 4], ['長跑', 8.8]],
+    [['節奏跑', 6, '2 趟 × 10 分鐘 @5:40–5:45，中間休 3 分'], ['輕鬆跑', 5], ['長跑', 9.6]],
+    [['間歇', 6.5, '5 趟 × 3 分鐘 @5:20–5:30，中間休 2 分'], ['輕鬆跑', 5], ['長跑', 10.5]],
+    [['5K 測驗', 7.5, '暖身後全力跑 5K。26:05 內 → 目標配速 5:40；27:10 內 → 5:50；再慢 → 6:05'], ['輕鬆跑', 4], ['長跑', 11.5]],
+    [['輕鬆跑', 5], null, ['長跑', 9]],
+    [['節奏跑', 7, '2 趟 × 12 分鐘 @目標配速，中間休 3 分'], ['輕鬆跑', 5], ['長跑', 12.6, '練習帶能量膠']],
+    [['長間歇', 8.5, '3 趟 × 2 公里 @目標配速，中間休 2 分'], ['輕鬆跑', 5], ['長跑', 13.8, '練習帶能量膠']],
+    [['配速跑', 8, '連續 5 公里 @目標配速'], ['輕鬆跑', 6], ['長跑', 15.1, '最後 3 公里用目標配速，練習帶能量膠']],
+    [['短配速跑', 6, '3 趟 × 1 公里 @目標配速'], ['輕鬆跑', 4], ['長跑', 10]],
+    [['賽前輕鬆跑', 4, '中間 3 趟 × 1 分鐘 @目標配速'], ['慢跑或休息', 2, '想休息就不跑'], ['比賽 半馬', 21.1, '前 5 公里保守，不要衝']]],
+  runDay:['二', '六', '日'], runEx:'跑步（戶外）', easy:'6:40–7:10／公里，能講完整句子的速度' };
+const packOn = () => S.settings['訓練組'] !== '否', tplsOn = () => S.settings['一般範本'] === '是' && S.tpls.some(t => t.items.some(x => x.on));
+const pickOn = () => packOn() || tplsOn();
+const setKey = (k, v) => { S.settings[k] = v; sendQ('api_saveSetting', [k, v], k); };
+// 沒設定過開始日：這個星期一；星期六日才第一次打開就從下星期一開始
+function packStart() { const v = S.settings['訓練組開始日']; if (/^\d{4}-\d\d-\d\d$/.test(v || '')) return v; const w = weekStart(today()); return daysBetween(w, today()) >= 5 ? addDays(w, 7) : w; }
+function packWeek() { return Math.max(0, Math.min(訓練組.weeks - 1, Math.floor(daysBetween(packStart(), today()) / 7))); }   // 0 起算
+function packHist() { try { return JSON.parse(S.settings['訓練組紀錄'] || '[]'); } catch (e) { return []; } }
+// 這週做過了：那天有選它，而且真的有記到重訓（或跑步）
+function packDone(id, wk) {
+  const a = addDays(packStart(), wk * 7), b = addDays(a, 6), run = id[0] === 'r';
+  return packHist().some(x => x[1] === id && x[0] >= (wk === 0 ? addDays(a, -2) : a) && x[0] <= b && dayLogs(x[0]).some(l => (l.type === '有氧') === run));
+}
+// 重訓照週次調整；回 null＝這週不練
+function packLift(t, wk) {
+  const w = wk + 1, I = t.items.map(cleanItem), scale = f => I.map(x => x.kind === '累積次數' ? Object.assign(x, { reps:String(Math.round(Number(x.reps) * f)) }) : Object.assign(x, { sets:Math.max(1, Math.ceil(x.sets * f - 0.01)) }));
+  if (t.id === 'C') {
+    if (w === 11) return null;
+    if (w === 1 || w === 6) return I.map(x => Object.assign(x, { sets:2 }));
+    if (w === 10) return I.filter(x => ['槓鈴深蹲', '坐姿提踵'].includes(x.ex)).map(x => Object.assign(x, { sets:2 }));
+    return w >= 7 ? I.filter(x => x.ex !== '機械腿部推舉') : I;
+  }
+  if (t.id === 'D' && (w === 6 || w === 11)) return null;
+  if (w === 1) return I.map(x => x.kind === '累積次數' ? Object.assign(x, { reps:'15' }) : Object.assign(x, { sets:Math.max(1, x.sets - 1) }));
+  return w === 6 || w === 11 ? scale(0.5) : w === 10 ? scale(2 / 3) : I;
+}
+// 這週的清單：g＝lift／run → [{ id, name, day, items|null, sub }]
+function packList(g, wk) {
+  const P = 訓練組;
+  if (g === 'lift') return P.lift.map(t => { const items = packLift(t, wk); return { id:t.id, name:t.name, day:t.day, items, sub:items ? items.map(x => `${esc(x.ex)} ${x.kind === '累積次數' ? '共 ' + x.reps + ' 下' : x.sets + ' 組'}`).join('、') : '這週不練，讓身體恢復' }; });
+  return P.run[wk].map((r, i) => { const id = 'r' + i, day = P.runDay[i]; if (!r) return { id, name:'輕鬆跑', day, items:null, sub:'這週不跑，休息' };
+    const how = r[2] || '', easy = /輕鬆|長跑|慢跑/.test(r[0]), note = [how, easy ? P.easy : i === 0 ? '距離含暖身、收操' : ''].filter(Boolean).join('；');
+    return { id, name:`${r[0]} ${r[1]} 公里`, day, sub:esc(note), items:[{ ex:P.runEx, sets:null, reps:`約 ${r[1]} 公里`, kind:'有氧', ss:'', note, on:true }] }; });
+}
+function vPack() {
+  const P = 訓練組, k = S.pk, cur = packWeek(), wk = k.wk, a = addDays(packStart(), wk * 7), md = d => d.slice(5).replace('-', '/');
+  const head = `<div class="row"><button class="btn sm" data-a="packBack">‹ 返回</button><h1 class="sp" style="margin:0 0 0 6px">${k.g === 'lift' ? '重訓' : k.g === 'run' ? '路跑' : esc(P.name)}</h1></div>
+  <div class="card" style="margin-top:10px"><div class="row"><button class="btn sm" data-a="packWk" data-v="-1" ${wk ? '' : 'disabled style="opacity:.3"'}>‹</button><div class="sp" style="text-align:center"><b>第 ${wk + 1} 週</b>${wk === cur ? ' <span class="tag ok">這週</span>' : ''}<div class="sub">${md(a)}–${md(addDays(a, 6))}・共 ${P.weeks} 週</div></div><button class="btn sm" data-a="packWk" data-v="1" ${wk < P.weeks - 1 ? '' : 'disabled style="opacity:.3"'}>›</button></div><div class="sub" style="text-align:center;margin-top:6px">${esc(P.wk[wk])}</div></div>`;
+  if (!k.g) {
+    const big = (g, t) => { const L = packList(g, wk).filter(x => x.items), n = L.filter(x => packDone(x.id, wk)).length, nx = L.find(x => !packDone(x.id, wk));
+      return `<button class="tplbtn" data-a="packG" data-v="${g}"><b>${t}</b><span class="tag${n === L.length ? ' ok' : ''}" style="float:right">${n}／${L.length}</span><div class="sub">${nx ? `下一個：${esc(nx.name)}（週${nx.day}）` : '這週都完成了'}</div></button>`; };
+    return head + big('lift', '重訓') + big('run', '路跑') + `<div class="row" style="margin-top:14px"><span class="sub sp">第 1 週從哪天開始（會對到星期一）</span><input class="txt" type="date" id="packStart" value="${packStart()}" style="width:auto"></div>`;
+  }
+  const L = packList(k.g, wk), nx = L.find(x => x.items && !packDone(x.id, wk));
+  return head + L.map(x => { const dn = x.items && packDone(x.id, wk);
+    return `<button class="tplbtn${x === nx && wk === cur ? ' next' : ''}" ${x.items ? `data-a="packUse" data-v="${x.id}"` : 'disabled style="opacity:.5"'}>${dn ? '<span class="tag" style="float:right">✓ 這週做過</span>' : x === nx && wk === cur ? '<span class="tag ok" style="float:right">下一個</span>' : ''}<b>${esc(x.name)}</b><div class="sub" style="margin-top:2px">建議週${x.day}・${x.sub}</div></button>`; }).join('');
+}
+
 /* 今天的計畫 */
 S.plan = ls.get('tl_plan', null); if (S.plan && S.plan.date !== today()) { S.plan = null; ls.set('tl_plan', null); }
 function savePlan() { ls.set('tl_plan', S.plan); }
@@ -2241,9 +2315,9 @@ function planProg(x) {
 }
 function planItemOf(ex) { return S.plan && S.plan.date === DAY() ? S.plan.items.find(x => x.ex === ex) : null; }
 function planDoneEx(ex) { const x = planItemOf(ex); return !!(x && planProg(x).done); }
-function startPlan(t) {
-  S.plan = { tpl:t.name, date:today(), items:t.items.filter(x => x.on).map(cleanItem), changed:false, ssIds:{} };
-  savePlan(); tplNote(t.name);
+function startPlan(t, pack) {
+  S.plan = { tpl:t.name, date:today(), items:t.items.filter(x => x.on).map(cleanItem), changed:false, ssIds:{}, pack:!!pack };
+  savePlan(); if (!pack) tplNote(t.name);
   startSess();
 }
 function planChanged() { S.plan.changed = true; savePlan(); }
@@ -2288,19 +2362,21 @@ function planDelModal() {
 }
 function planEndModal() {
   return `<div class="modal"><div class="box2"><b>這次有改過範本的動作</b><div class="sub" style="margin:6px 0 12px">要把今天的清單存起來嗎？</div>
-  <button class="btn pri" data-a="planEndSave" style="margin-bottom:8px">存回「${esc(S.plan.tpl)}」</button>
+  ${S.plan.pack ? '' : `<button class="btn pri" data-a="planEndSave" style="margin-bottom:8px">存回「${esc(S.plan.tpl)}」</button>`}
   <input class="txt" id="planNewName" value="${esc(S.plan.tpl.replace(/（[^）]*）\s*$/, '') + '（新）')}" style="margin-bottom:6px">
   <button class="btn" data-a="planEndNew" style="margin-bottom:8px">另存成新範本</button>
   <button class="btn" data-a="planEndNo">不存，只這次</button></div></div>`;
 }
 function vTplPick() {
+  if (S.pk) return vPack();
   const nx = nextTpl(), h = tplHist();
   const info = t => { const u = h.filter(x => x[1] === t.name), n = t.items.filter(x => x.on && recOf(x.ex)).length;
     return `${u.length ? `上次 ${u[u.length - 1][0].slice(5).replace('-', '/')}・用過 ${u.length} 次` : '還沒用過'}${n ? `・<span style="color:var(--warn)">${n} 個動作建議換</span>` : ''}`; };
   const btn = (t, i, hl) => `<button class="tplbtn${hl ? ' next' : ''}" data-a="usePlan" data-v="${i}">${hl ? '<span class="tag ok" style="float:right">下一個</span>' : ''}<b>${esc(t.name)}</b><div class="sub">${t.items.filter(x => x.on).map(x => esc(x.ex)).join('、')}</div><div class="sub" style="font-size:calc(12px * var(--fs));margin-top:2px">${info(t)}</div></button>`;
   let h2 = `<div class="row"><button class="btn sm" data-a="openDay" data-v="${today()}">‹ 返回</button><h1 class="sp" style="margin:0 0 0 6px">今天練什麼？</h1></div>`;
-  S.tpls.forEach((t, i) => { if (t === nx) { h2 += btn(t, i, true); h2 += tplAdviceHTML(t, i); } });
-  S.tpls.forEach((t, i) => { if (t !== nx && t.items.some(x => x.on)) h2 += btn(t, i, false); });
+  if (packOn()) { const w = packWeek(); h2 += `<button class="tplbtn next" data-a="packOpen"><b>${esc(訓練組.name)}</b><span class="tag ok" style="float:right">第 ${w + 1} 週</span><div class="sub">${esc(訓練組.desc)}</div><div class="sub" style="font-size:calc(12px * var(--fs));margin-top:2px">點進去選重訓或路跑</div></button>`; }
+  if (tplsOn()) S.tpls.forEach((t, i) => { if (t === nx) { h2 += btn(t, i, true); h2 += tplAdviceHTML(t, i); } });
+  if (tplsOn()) S.tpls.forEach((t, i) => { if (t !== nx && t.items.some(x => x.on)) h2 += btn(t, i, false); });
   h2 += `<button class="tplbtn free" data-a="freeTrain"><b>自由訓練</b><div class="sub">不用範本，自己選動作</div></button>`;
   const runs = Object.values(S.ex).filter(e => e.group === '有氧');
   if (runs.length) h2 += `<div class="row" style="gap:8px;margin-top:8px">${runs.slice(0, 3).map(e => `<button class="tplbtn free sp" style="margin:0" data-a="quickRun" data-v="${esc(e.name)}"><b>${esc(e.name)}</b><div class="sub">直接記跑步</div></button>`).join('')}</div>`;
@@ -2415,9 +2491,17 @@ function tplAction(a, v, k) {
     case 'train': {
       const t = today(), hasPlan = S.plan && S.plan.date === t;
       S.day = t; S.hints = [];
-      S.screen = !hasPlan && !dayLogs(t).some(l => l.type !== '有氧') && ls.get('tl_free', '') !== t && S.tpls.some(x => x.items.some(y => y.on)) ? 'tplpick' : 'day';
+      S.screen = !hasPlan && !dayLogs(t).some(l => l.type !== '有氧') && ls.get('tl_free', '') !== t && pickOn() ? 'tplpick' : 'day'; S.pk = null;
       render(); window.scrollTo(0, 0); return true;
     }
+    case 'packOpen': if (!S.settings['訓練組開始日']) setKey('訓練組開始日', packStart()); S.pk = { g:null, wk:packWeek() }; render(); window.scrollTo(0, 0); return true;
+    case 'packG': S.pk.g = v; render(); window.scrollTo(0, 0); return true;
+    case 'packWk': S.pk.wk = Math.max(0, Math.min(訓練組.weeks - 1, S.pk.wk + i)); render(); return true;
+    case 'packBack': if (S.pk.g) S.pk.g = null; else S.pk = null; render(); window.scrollTo(0, 0); return true;
+    case 'packUse': { const wk = S.pk.wk, x = packList(S.pk.g, wk).find(y => y.id === v); if (!x || !x.items) return true;
+      startPlan({ name:`第 ${wk + 1} 週 ${x.name}`, items:x.items }, true);
+      setKey('訓練組紀錄', JSON.stringify(packHist().filter(y => !(y[0] === today() && y[1] === v)).concat([[today(), v]]).slice(-200)));
+      S.pk = null; S.day = today(); S.screen = 'day'; render(); window.scrollTo(0, 0); return true; }
     case 'usePlan': { const t = S.tpls[i]; if (!t) return true; startPlan(t); S.day = today(); S.screen = 'day'; render(); window.scrollTo(0, 0); return true; }
     case 'usePlanAdv': { const t = S.tpls[i]; if (!t) return true; const A = tplAdvice(t); startPlan(t);
       A.forEach(a => { const x = S.plan.items.find(y => y.ex === a.ex); if (x) x.sets = (x.sets || 0) + a.add; }); if (A.length) planChanged();
@@ -2608,6 +2692,7 @@ function vCardio() {
   let h = restBar() + `<div class="row"><button class="btn sm" data-a="go" data-v="day">‹ ${t === today() ? '今天' : t.slice(5).replace('-', '/')}</button><span class="sp"></span>${sessClock()}</div>
   <div class="card" style="margin-top:8px"><button data-a="change" style="background:none;border:none;text-align:left;padding:0;width:100%"><span style="font-size:calc(19px * var(--fs));font-weight:600">${esc(c.ex)}</span><span class="sub" style="display:block">點這裡換動作</span></button>
   ${prev ? `<div class="sub" style="margin-top:6px">上次 ${prev.date.slice(5).replace('-', '/')}：${cardioLine(prev)}</div>` : ''}
+  ${(x => x && (x.reps || x.note) ? `<div class="planbar"><b>${targetTxt(x)}</b>${x.note ? `<div class="sub">${esc(x.note)}</div>` : ''}</div>` : '')(planItemOf(c.ex))}
   ${miniFig(c.ex)}`;
   if (runs.length) h += `<div class="list" style="margin-top:6px">` + runs.map((l, i) => `<div class="swrow"><button class="delbtn" data-a="askDel" data-v="${l.id}">刪除</button><div class="it" data-sw="1" data-a="editSet" data-v="${l.id}" style="font-size:calc(16px * var(--fs));padding:14px 4px;${S.edit === l.id ? 'background:var(--accbg);' : ''}"><span style="width:36px">${i + 1}</span><span class="sp" style="text-align:right">${cardioLine(l)}</span></div></div>`).join('') + `</div><div class="sub" style="font-size:calc(12px * var(--fs));margin-top:2px">往左滑，或點一下再按「刪除這組」</div>`;
   S.hints.forEach(x => h += `<div class="hint ${x[0]}">${esc(x[1])}</div>`);
@@ -3084,7 +3169,7 @@ function vSettings() {
   const st = S.settings;
   return `<h1>設定</h1><div class="sub" style="margin:-6px 0 10px">目前版本 ${版本}</div>
   <details class="sgrp" data-g="記錄"${sOpen('記錄')}><summary>記錄<span class="sub">範本、休息時間</span></summary>
-  <div class="card"><h2>訓練範本</h2><div class="sub">${S.tpls.length} 個範本・開始訓練時可以直接選</div><button class="btn" data-a="tpls" style="margin-top:8px">管理範本</button></div>
+  <div class="card"><h2>訓練範本</h2>${[['訓練組', `訓練組「${訓練組.name}」`, '按「訓練」時先選它，再選重訓或路跑', packOn()], ['一般範本', '一般範本', `你存的 ${S.tpls.length} 個範本；關掉只是不顯示`, S.settings['一般範本'] === '是']].map(([k, n, d, on]) => `<div class="row" style="margin-top:8px;gap:6px"><span class="sp">${n}<div class="sub">${d}</div></span>${['是','否'].map(x => `<button class="chip ${(on ? '是' : '否') === x ? 'on' : ''}" data-a="set" data-k="${k}" data-v="${x}">${x === '是' ? '開' : '關'}</button>`).join('')}</div>`).join('')}<button class="btn" data-a="tpls" style="margin-top:8px">管理範本</button></div>
   <div class="card"><h2>「還能做」的選項</h2><div class="chips">${['5級','3級'].map(v => `<button class="chip ${(st['還能做選項'] || '5級') === v ? 'on' : ''}" data-a="set" data-k="還能做選項" data-v="${v}">${v === '5級' ? '0／1／2／3／4+' : '到底了／還有1～2下／還很多'}</button>`).join('')}</div></div>
   <div class="card"><h2>預設休息時間</h2>${[['大動作休息秒', 120], ['小動作休息秒', 90]].map(([k, d]) => `<div class="row" style="margin:6px 0"><span class="sp">${k.replace('休息秒', '')}</span><button class="chip" data-a="restDef" data-k="${k}" data-v="-15">−15</button><b style="width:52px;text-align:center">${fmtS(Number(st[k] || d))}</b><button class="chip" data-a="restDef" data-k="${k}" data-v="15">+15</button></div>`).join('')}<div class="sub">記組時按 −15／+15，會另外記住那個動作自己的休息時間</div>
   <div class="row" style="margin-top:10px;gap:6px"><span class="sp">時間到自動開始下一組<div class="sub">最後倒數 3、2、1，倒數完計時器自己收掉</div></span>${['是','否'].map(x => `<button class="chip ${(st['休息自動開始'] || '是') === x ? 'on' : ''}" data-a="set" data-k="休息自動開始" data-v="${x}">${x === '是' ? '開' : '關'}</button>`).join('')}</div></div>
@@ -3207,6 +3292,7 @@ document.addEventListener('change', ev => {
     else { o.end = ev.target.value; o.note = '手動 手動結束'; }
     saveSession(o); toast(se === 'start' ? '開始時間已改' : '結束時間已改'); render(); return;
   }
+  if (ev.target.id === 'packStart' && ev.target.value) { setKey('訓練組開始日', weekStart(ev.target.value)); if (S.pk) S.pk.wk = packWeek(); render(); }
   if (ev.target.id === 'anaTg') { S.settings['目標組數'] = ev.target.value; sendQ('api_saveSetting', ['目標組數', ev.target.value], '目標組數'); periodBody(); }
 });
 document.addEventListener('click', ev => {
@@ -3221,6 +3307,7 @@ document.addEventListener('click', ev => {
     case 'nav': S.changing = false; S.hints = []; S.pickFor = null; if (v === 'day') S.day = today(); S.screen = v; render(); window.scrollTo(0, 0); break;
     case 'go':
       S.changing = false; if (v === 'summary') S._newAch = null;
+      if (v === 'tplpick') S.pk = null;
       // 照範本練、這次有改過：結束前先問要不要存回範本
       if (v === 'summary' && DAY() === today() && planOn() && S.plan.changed && !S.plan.asked) { S.planEnd = true; render(); break; }
       // 今天第一次按「開始訓練／加動作」：記下開始時間

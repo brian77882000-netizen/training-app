@@ -13,7 +13,7 @@ _g=open('app/Code.gs',encoding='utf-8').read(); _a=_g.index('const 初始範本 
 tpl=[]
 for name,lst in json.loads(_g[_a:_b].replace("'",'"')):
   for i,x in enumerate(lst): x=x+['']*(7-len(x)); tpl.append(dict(name=name,ord=i+1,ex=x[0],sets=x[1] or None,reps=x[2],kind=x[5] or '組數×次數',ss=x[3],note=x[4],on=x[6]!='否'))
-init=dict(templates=tpl,sessions=[],settings={'人物起算日':'2026-09-01','名稱':'訓練記錄','還能做選項':'5級','硬組門檻':'3','大動作休息秒':'120','小動作休息秒':'90','目標還能做':'1-2'},exercises=ex,logs=rows,tests=[],
+init=dict(templates=tpl,sessions=[],settings={'人物起算日':'2026-09-01','名稱':'訓練記錄','還能做選項':'5級','硬組門檻':'3','大動作休息秒':'120','小動作休息秒':'90','目標還能做':'1-2','訓練組':'否','一般範本':'是'},exercises=ex,logs=rows,tests=[],
  body=[dict(date='2025-09-26',time='09:38',how='InBody',weight=70.0,smm=31.0,pbf=20.0),dict(date='2026-11-30',time='19:02',how='InBody',weight=71.0,smm=31.5,pbf=19.0)])  # 假數字
 mock="""<script>window.__INIT=%s;window.__SAVED=[];window.MOCK=function(fn,args){return new Promise(ok=>setTimeout(()=>{ if(fn==='api_init'){(window.__CALLS=window.__CALLS||[]).push([fn,args]);const d=JSON.parse(JSON.stringify(window.__INIT));d.logsKey='K'+d.logs.length;if(args[0]&&JSON.parse(args[0]).logsKey===d.logsKey)d.logs=null;ok(d)} else if(fn==='api_model')ok(args[0]==='m1'?{v:'m1'}:{v:'m1',text:window.__MODEL_TEXT}); else if(fn==='api_saveSets'){const l=JSON.parse(args[0]);window.__SAVED.push(...l);ok({ok:true,ids:l.map(x=>x.id)})} else {(window.__CALLS=window.__CALLS||[]).push([fn,args]);ok({ok:true});}},window.__DELAY||50))};</script>"""%json.dumps(init,ensure_ascii=False)
 h=open('app/Index.html').read().replace('<base target="_top">','<base target="_top">'+mock)
