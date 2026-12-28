@@ -27,7 +27,7 @@ async def go(sc):
         ok(s[0]==8 and '分段:5+2+1' in s[1],'分段存成一組 8 下 '+str(s[:2]))
         ok(s[3]==s[4],'推估極限只看第一段 '+str(s[3:]))
         ok(s[2] is not None and 195<=s[2]<=215,'換動作空檔算進休息（200 秒） '+str(s[2]))
-        await sh('2timer'); await pg.click('[data-a=tMin]'); await pg.wait_for_timeout(300)
+        await sh('2timer'); await pg.click('[data-a=tMore]'); await pg.click('[data-a=tMin]'); await pg.wait_for_timeout(300)
         ok(await pg.locator('.swrow >> text=5+2+1').count()>=1,'清單顯示 5+2+1')
         # 改分段那組
         await pg.click('.swrow .it >> text=5+2+1'); await pg.wait_for_timeout(200)
@@ -38,7 +38,7 @@ async def go(sc):
         await ev("ls.set('tl_last',{t:Date.now()-120000,date:today(),ex:'平板啞鈴臥推'});ls.set('tl_restEnd',{t:Date.now()-90000,date:today()})")
         await kp('r','8'); await pg.click('[data-a=rirPick][data-v="2"]'); await pg.click('[data-a=rirSend]'); await pg.wait_for_timeout(1500)
         s=await ev("window.__SAVED.slice(-1)[0].rest"); ok(s is not None and 28<=s<=34,'同動作休息算到按開始下一組（30 秒） '+str(s))
-        if await pg.locator('.tov').count(): await pg.click('[data-a=tMin]')
+        if await pg.locator('.tov').count(): await pg.click('[data-a=tMore]'); await pg.click('[data-a=tMin]')
         # ---- 超級組同一頁
         await pg.click('[data-a=more]'); await pg.click('[data-a=ssAdd]'); await pg.wait_for_timeout(300); await pg.click('#pickList >> text=啞鈴側平舉'); await pg.wait_for_timeout(800)
         ok(await pg.locator('.ssmini').count()==1 and await pg.locator('.sson').count()==1,'超級組兩個動作同一頁')
@@ -48,11 +48,11 @@ async def go(sc):
         await pg.click('[data-a=rirPick][data-v="1"]'); await pg.click('[data-a=rirSend]'); await pg.wait_for_timeout(1500)
         s=await ev("[window.__SAVED.slice(-1)[0].ex,window.__SAVED.slice(-1)[0].r,window.__SAVED.slice(-1)[0].note]")
         ok(s[0]=='平板啞鈴臥推' and s[1]==12 and '超級組' in s[2],'點上面精簡卡片直接記 A '+str(s))
-        if await pg.locator('.tov').count(): await pg.click('[data-a=tMin]')
+        if await pg.locator('.tov').count(): await pg.click('[data-a=tMore]'); await pg.click('[data-a=tMin]')
         ok(await ev("S.ss&&S.ss.turn")==1,'A 記完換 B 展開')
         await sh('4ss2')
         await pg.click('[data-a=ssEnd]'); await pg.wait_for_timeout(300)
-        if await pg.locator('.tov').count(): await pg.click('[data-a=tMin]')
+        if await pg.locator('.tov').count(): await pg.click('[data-a=tMore]'); await pg.click('[data-a=tMin]')
         # ---- 倒數自動開始
         await pg.click('nav [data-v=settings]'); await pg.wait_for_timeout(300)
         await pg.click('[data-a=set][data-k=休息自動開始][data-v=是]'); ok(await ev("S.settings['休息自動開始']")=='是','設定打開自動開始')
@@ -68,9 +68,9 @@ async def go(sc):
         await pg.wait_for_timeout(3200)
         ok(await ev("S.timer")==None and await pg.locator('.tov').count()==0,'倒數完計時器自己收掉')
         ok(await ev("!!ls.get('tl_restEnd',null)"),'有記下開始下一組的時間')
-        # 從背景回來時間早過了：不自動收
+        # 從背景回來時間早過了：v6.27 起照設定收掉，結束時間補成真正到的時間
         await ev("startTimer(5,S.cur.ex);S.timer.start-=60000;render()"); await pg.wait_for_timeout(1500)
-        ok(await ev("!!S.timer"),'回來時間早過了不自動收')
+        ok(await ev("!S.timer && Date.now()-ls.get('tl_restEnd').t>50000"),'回來時間早過了：照設定收掉、補記時間')
         ok(not errs,'沒有錯誤 '+str(errs[:3]))
         await b.close()
 asyncio.run(go(sys.argv[1]))

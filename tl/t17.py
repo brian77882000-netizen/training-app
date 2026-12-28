@@ -26,11 +26,11 @@ async def go(sc):
         st=await ev("[S.screen, !!S.timer, S.timer&&Math.round((Date.now()-S.timer.start)/1000), !!document.querySelector('.tov')]")
         ok(st[0]=='set' and st[1] and st[2]>=40 and st[3],'重開 App 計時還在、回到大計時器 '+str(st)); await sh('3reopen')
         # 縮小 → 回訓練清單 → 點上方細條回計時畫面
-        await pg.click('[data-a=tMin]'); await pg.click('[data-a=go][data-v=day] >> nth=0'); await pg.wait_for_timeout(300)
+        await pg.click('[data-a=tMore]'); await pg.click('[data-a=tMin]'); await pg.click('[data-a=go][data-v=day] >> nth=0'); await pg.wait_for_timeout(300)
         ok(await ev("S.screen")=='day' and await pg.locator('.restbar').count()==1,'訓練清單有小計時條')
         await pg.click('.restbar .sp'); await pg.wait_for_timeout(400)
         ok(await ev("[S.screen,S.tView].join()")=='set,big' and await pg.locator('.tov').count()==1,'點小計時條回到大計時器')
-        await pg.click('[data-a=tMin]'); await pg.wait_for_timeout(300)
+        await pg.click('[data-a=tMore]'); await pg.click('[data-a=tMin]'); await pg.wait_for_timeout(300)
         # 小人物兩指平移方向
         cv=pg.locator('.f3slot canvas').first; bb=await cv.bounding_box()
         if bb:
@@ -51,7 +51,7 @@ async def go(sc):
             await pg.click('nav [data-v=day]'); await pg.wait_for_timeout(300); await pg.screenshot(path=f'v15_{sc}_uid_{n}.png')
             await pg.click('nav [data-v=settings]'); await pg.wait_for_timeout(300)
         await pg.reload(); await pg.wait_for_timeout(1500); ok(await ev("document.documentElement.dataset.ui")=='玻璃','重開記得風格')
-        if await pg.locator('.tov').count(): await pg.click('[data-a=tMin]')
+        if await pg.locator('.tov').count(): await pg.click('[data-a=tMore]'); await pg.click('[data-a=tMin]')
         await pg.click('nav [data-v=settings]'); await pg.click('[data-a=uiSet][data-v=原本]'); ok(await ev("document.documentElement.dataset.ui")==None,'改回原本')
         # 升級動畫
         await ev("levelUp([['側三角',3,4],['三頭',2,3]])"); await pg.wait_for_timeout(1100); await sh('5lvup')

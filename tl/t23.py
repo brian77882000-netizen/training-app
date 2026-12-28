@@ -39,9 +39,8 @@ async def go(sc):
         await SAVE(pg);await pg.wait_for_timeout(400)
         await sh('2rest')
         if await pg.locator('.tov').count():
-            hs=await ev("[...document.querySelectorAll('.tbtns .btn')].map(b=>b.getBoundingClientRect().height)")
-            ok(len(hs)==2 and abs(hs[0]-hs[1])<1 and hs[0]<70,'休息畫面兩個按鈕一樣高、不斷行 '+str(hs))
-            await pg.click('[data-a=tMin]')
+            ok(await pg.locator('.tov .tmbtn').count()==1 and not await pg.is_visible('.tov [data-a=change]'),'縮小、換動作收在小圖示裡（v6.27）')
+            await pg.click('[data-a=tMore]'); await pg.click('[data-a=tMin]')
         print("rows0",await ev("JSON.stringify(S.sessions.filter(x=>x.date===today()))"))
         g=await ev("JSON.stringify(daySess(today()).map(g=>[g.n,g.start,g.end,g.logs.length]))")
         ok(g=='[[1,"07:00","07:34",1],[2,"17:00","",1]]','分成兩場 '+g)

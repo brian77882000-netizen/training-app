@@ -44,14 +44,14 @@ async def go(sc):
                 if not await ev("planProg(S.plan.items[%d]).done"%i): await pg.click('[data-a=restGo]'); await w(150)
             ok(await ev("planProg(S.plan.items[%d]).done"%i),f'　做完 {g} 組')
             if i==0:   # 改一組、刪一組再補回來
-                await pg.click('[data-a=tMin]'); await w(200); await pg.click('[data-a=editSet] >> nth=0'); await w(200); await kp('r',11); await pg.click('[data-a=save]'); await w(300)
+                await pg.click('[data-a=tMore]'); await pg.click('[data-a=tMin]'); await w(200); await pg.click('[data-a=editSet] >> nth=0'); await w(200); await kp('r',11); await pg.click('[data-a=save]'); await w(300)
                 ok(await ev("dayLogs(today())[0].r")==11,'改一組：10 下改 11 下')
                 await pg.click('[data-a=editSet] >> nth=0'); await w(150); await pg.click('[data-a=del]'); await pg.click('[data-a=del]'); await w(300)
                 ok(not await ev("planProg(S.plan.items[0]).done"),'刪一組，範本進度跟著少一組'); await one(10,2)
             if await n('.tov [data-a=planNext]'): await pg.click('.tov [data-a=planNext]')
             elif await n('.tov [data-v=summary]'): await pg.click('.tov [data-v=summary]')
             else:
-                if await n('[data-a=tMin]'): await pg.click('[data-a=tMin]')
+                if await n('[data-a=tMin]'): await pg.click('[data-a=tMore]'); await pg.click('[data-a=tMin]')
                 await ev("S.screen='day';render()")
             await w(300)
             if await n('[data-a=planEndNo]'): await pg.click('[data-a=planEndNo]'); await w(300)

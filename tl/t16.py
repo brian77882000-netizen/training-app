@@ -33,14 +33,14 @@ async def go(scheme):
         print('  saved',await ev("JSON.stringify(window.__SAVED.map(s=>[s.ex,s.w,s.r,s.rir]))"))
         # 縮小 → 修改那組 → 計時沒斷 → 放大
         t0=await ev("S.timer.start")
-        await pg.click('[data-a=tMin]');await pg.wait_for_timeout(300);ok(await pg.locator('.restbar').count()==1,'縮小變上方細條')
+        await pg.click('[data-a=tMore]'); await pg.click('[data-a=tMin]');await pg.wait_for_timeout(300);ok(await pg.locator('.restbar').count()==1,'縮小變上方細條')
         await pg.click('[data-a=editSet]');await pg.wait_for_timeout(200);ok(await pg.locator('[data-a=rir]').count()>=4,'修改時才顯示還能做')
         await pg.click('[data-a=kp][data-v=w]');[await pg.click(f'[data-a=key][data-v="{k}"]') for k in '24'];await pg.click('[data-a=kpOk]')
         await pg.click('[data-a=save]');await pg.wait_for_timeout(300)
         ok(await ev("!!S.timer && S.timer.start")==t0,'修改紀錄後計時沒斷');await sh('5small',True)
         await pg.click('.restbar');await pg.wait_for_timeout(300);ok(await pg.locator('.tov').count()==1,'點細條放大')
         # 計時中換動作：計時不斷
-        await pg.click('.tov [data-a=change]');await pg.wait_for_timeout(300);ok(await pg.locator('.restbar').count()==1 and await ev("S.timer.start")==t0,'換動作頁計時還在')
+        await pg.click('[data-a=tMore]'); await pg.click('.tov [data-a=change]');await pg.wait_for_timeout(300);ok(await pg.locator('.restbar').count()==1 and await ev("S.timer.start")==t0,'換動作頁計時還在')
         await pg.click('#pickList >> text=啞鈴側平舉');await pg.wait_for_timeout(600);ok(await ev("S.timer && S.timer.start")==t0,'換完動作計時還在')
         await pg.click('[data-a=restGo]');await pg.wait_for_timeout(200);ok(await ev("S.timer")==None,'開始下一組才關')
         # 主按鈕確定也會問還能做；暖身不問
@@ -50,7 +50,7 @@ async def go(scheme):
         print('  last',await ev("JSON.stringify(window.__SAVED.slice(-1).map(s=>[s.ex,s.w,s.r,s.rir,s.q,s.est]))"))
         await pg.click('[data-a=restGo]');await pg.click('[data-a=warm]');await pg.click('[data-a=save]');await pg.wait_for_timeout(200)
         ok(await pg.locator('[data-a=rirPick]').count()==0,'暖身直接送出')
-        await pg.click('[data-a=tMin]')
+        await pg.click('[data-a=tMore]'); await pg.click('[data-a=tMin]')
         # 拖曳方向（focus 模式反過來）
         y0=await ev("1");
         # 結束訓練按鈕

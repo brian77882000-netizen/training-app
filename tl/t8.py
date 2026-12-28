@@ -7,7 +7,7 @@ async def SAVE(pg):
     await pg.click('[data-a=save]'); await pg.wait_for_timeout(120)
     if await pg.locator('[data-a=rirPick]').count():
         v=await pg.evaluate("S.cur.rir==null?'x':String(S.cur.rir)"); await pg.click(f'[data-a=rirPick][data-v="{v}"]'); await pg.click('[data-a=rirSend]'); await pg.wait_for_timeout(120)
-    if await pg.locator('.tov').count(): await pg.click('[data-a=tMin]')
+    if await pg.locator('.tov').count(): await pg.click('[data-a=tMore]'); await pg.click('[data-a=tMin]')
 async def go(scheme):
     async with async_playwright() as p:
         b=await p.chromium.launch(**({'executable_path':'/usr/bin/google-chrome'} if os.path.exists('/usr/bin/google-chrome') else {}),args=['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--allow-file-access-from-files'])

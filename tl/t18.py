@@ -14,7 +14,7 @@ async def go(sc):
         await pg.click('[data-a=train]'); await pg.click('[data-a=freeTrain]'); await pg.click('#pickList >> text=平板啞鈴臥推'); await pg.wait_for_timeout(1200)
         await pg.click('[data-a=kp][data-v=r]'); await pg.click('[data-a=key][data-v="8"]'); await pg.click('[data-a=kpOk]'); await pg.wait_for_timeout(200)
         await pg.click('[data-a=rirPick][data-v="2"]'); await pg.click('[data-a=rirSend]'); await pg.wait_for_timeout(1800)
-        if await pg.locator('.tov').count(): await pg.click('[data-a=tMin]'); await pg.wait_for_timeout(300)
+        if await pg.locator('.tov').count(): await pg.click('[data-a=tMore]'); await pg.click('[data-a=tMin]'); await pg.wait_for_timeout(300)
         n0=await ev("S.logs.length")
         await pg.click('[data-a=editSet] >> nth=-1'); await pg.wait_for_timeout(300)
         ok(await pg.locator('[data-a=del]').count()==1,'修改時有刪除這組')

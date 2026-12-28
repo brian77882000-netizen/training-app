@@ -45,8 +45,10 @@ const FIG_MOTION = {
 //     ['palm'／'bpalm', [x,y,z]] 手掌朝向（世界／身體座標）
 //     ['y', 數字]               整個人上下移（坐下 -3.6）；['grip', 0～1] 這一格手握多緊
 //   部位：uarm 上臂、farm 前臂、hand 手、thigh 大腿、shin 小腿、foot 腳掌；後面加「右」「左」＝只動那邊（方向一樣寫成往外為正）
+//     ['rot','chest',…]       胸椎（肩膀那一段）單獨前彎／挺胸
+//   tr：軀幹跟著動（v6.27）——TR(髖前傾 開始→最滿, 胸椎 開始→最滿)，正＝往前彎、負＝挺胸往後；脖子自動補回來看前面。手用 bdir 的會跟著胸口走
 //   其他欄：cam [繞身體轉幾弧度（0 正面、1.57 右側、3.14 背面）, 俯角]、zoom 放大、at 鏡頭上下、frame 'upper'／'lower' 只框上／下半身、
-//   eq 器材（bar 槓鈴、db 啞鈴、handle 握把、rails 雙槓）、noPlates、barLen、cable 繩索另一端 [x,y,z]、props 椅子等 [['box', 中心, 大小, 繞 x 度]]、
+//   eq 器材（bar 槓鈴、db 啞鈴、handle 握把、rails 雙槓、plate 槓片（兩手中間一片）、goblet 直立的一顆啞鈴）、one 只有右手拿、noPlates、barLen、cable 繩索另一端 [x,y,z]、props 椅子等 [['box', 中心, 大小, 繞 x 度]]、
 //   lock 腳踩地（預設 1；躺、坐、吊的設 0）、anchor:'hands' 手不動身體動（引體向上、雙槓）、grip 握拳（預設 1）
 const DV = (a, b, s) => a.map((x, i) => x + (b[i] - x) * s);   // 兩個方向之間內插
 const FIG_DEMO = (() => {
@@ -60,51 +62,65 @@ const FIG_DEMO = (() => {
   const INCLP = a => { const r = a * Math.PI / 180, dy = 3.0, dz = -0.75; return [['box',[0, 0.21 + dy * Math.cos(r) - dz * Math.sin(r) - 0.3, -0.58 + dy * Math.sin(r) + dz * Math.cos(r)],[2.6,7.6,0.6], a + 0], ['box',[0,-1.5,0.4],[3.0,0.7,3.4]]]; };
   const HANG = [['dir','uarm',[0.15,-1,0.03]], ['dir','farm',[0.13,-1,0.05]]];
   const BEND = (h, kn = 0.3) => [['rot','hip','x',h], ['dir','thigh',[0.12,-0.95,kn]], ['dir','shin',[0.07,-1,-0.08]], ['keep','foot']];
-  const HEAD = [['bdir','uarm',[0.95,0.35,-0.1]], ['bdir','farm',[-0.5,0.82,-0.2]], ['grip',0.3]];   // 手抱頭
+  const HEAD = [['bdir','uarm',[0.85,0.5,0.15]], ['bdir','farm',[-0.97,0.3,-0.12]], ['grip',0.3]];   // 手抱頭
   const KNEEUP = [['dir','thigh',[0.15,0.72,0.68]], ['dir','shin',[0.05,-0.75,0.66]], ['keep','foot']];
   const PRESS = s => [['bdir','uarm',V([0.8,-0.15,-0.5],[0.22,-0.03,1],s)], ['bdir','farm',V([0.05,-0.05,1],[0.12,0,1],s)], ['bpalm',[0,-1,0]]];
   const pre = (ops, base) => (s, a) => [...ops, ...base(s, a)];
+  const TR = (h0, h1, c0 = 0, c1 = 0) => s => { const h = h0 + (h1 - h0) * s, c = c0 + (c1 - c0) * s; return [['rot','hip','x',h], ['rot','chest','x',c], ['rot','neck','x',-(h + c) * 0.6]]; };
+  const rad = d => d * Math.PI / 180;
+  // 夾胸／反向飛鳥的弧線：上臂在身體的水平面上從 a0 度轉到 a1 度（0＝正側面、90＝正前方），手肘固定彎 e 度，全程不變（y0→y1＝上臂高低）
+  const ARC = (a0, a1, e, y0 = 0, y1 = y0) => s => { const a = a0 + (a1 - a0) * s, y = y0 + (y1 - y0) * s; return [['bdir','uarm',[Math.cos(rad(a)), y, Math.sin(rad(a))]], ['bdir','farm',[Math.cos(rad(a + e)), y, Math.sin(rad(a + e))]]]; };
+  // 往側面抬的弧線：手臂從垂下的 a0 度抬到 a1 度（90＝水平、180＝頭頂），z＝往前偏多少（肩胛面），手肘固定微彎 e 度
+  const RAISE = (a0, a1, z, e) => s => { const a = rad(a0 + (a1 - a0) * s), k = Math.sin(a), b = Math.tan(rad(e)); return [['bdir','uarm',[k, -Math.cos(a), z]], ['bdir','farm',[k * 0.95, -Math.cos(a), z + b]]]; };
+  const SOFT = [['dir','thigh',[0.13,-1,0.14]], ['dir','shin',[0.07,-1,-0.1]], ['keep','foot']];   // 站著膝蓋微彎
   // ── 胸 ──
-  T.臥推 = { cam:[0.7, 0.5], eq:'bar', lock:0, props:BENCH, f:pre(LIE, PRESS) };
+  T.臥推 = { cam:[0.7, 0.5], eq:'bar', lock:0, tr:TR(0,0,-7,-2), props:BENCH, f:pre(LIE, PRESS) };
   T.啞鈴臥推 = { ...T.臥推, eq:'db' };
-  T.下斜推 = { ...T.臥推, f:pre([['body','x',-100], ['dir','thigh',[0.2,0.1,1]], ['dir','shin',[0.08,-1,0.2]], ['keep','foot']], PRESS) };
-  T.上斜推 = { cam:[0.75, 0.4], eq:'bar', lock:0, props:INCLP(-60), f:pre(INCL(-60), PRESS) };
+  T.下斜推 = { ...T.臥推, props:[['box',[0,-1.41,-3.1],[2.6,0.6,10.4],-10], ['box',[0,-2.9,-3.1],[1.0,2.2,1.0]]], f:pre([['body','x',-100], ['dir','thigh',[0.2,0.1,1]], ['dir','shin',[0.08,-1,0.2]], ['keep','foot']], PRESS) };
+  T.上斜推 = { cam:[0.75, 0.4], eq:'bar', lock:0, tr:TR(0,0,-7,-2), props:INCLP(-60), f:pre(INCL(-60), PRESS) };
   T.上斜啞鈴推 = { ...T.上斜推, eq:'db' };
-  T.機械推胸 = { cam:[1.0, 0.25], eq:'handle', lock:0, props:[...SEATP, ...BACKP], f:pre(SEAT, PRESS) };
+  T.機械推胸 = { cam:[1.0, 0.25], eq:'handle', lock:0, tr:TR(-3,0,-7,0), props:[...SEATP, ...BACKP], f:pre(SEAT, PRESS) };
   T.機械上斜推 = { ...T.機械推胸, f:pre(SEAT, s => [['bdir','uarm',V([0.8,0.05,-0.5],[0.22,0.45,0.9],s)], ['bdir','farm',V([0.05,0.35,0.95],[0.12,0.45,0.9],s)], ['bpalm',[0,-1,0]]]) };
   T.窄推 = { ...T.臥推, f:pre(LIE, s => [['bdir','uarm',V([0.38,-0.25,-0.88],[0.12,-0.03,1],s)], ['bdir','farm',V([0.03,-0.1,1],[0.06,0,1],s)], ['bpalm',[0,-1,0]]]), barLen:5.5 };
   T.啞鈴窄推 = { ...T.窄推, eq:'db', f:pre(LIE, s => [['bdir','uarm',V([0.38,-0.25,-0.88],[0.12,-0.03,1],s)], ['bdir','farm',V([0.03,-0.1,1],[0.06,0,1],s)], ['bpalm',[-1,0,0]]]) };
   T.伏地挺身 = { cam:[1.35, 0.25], grip:0, f:s => [['body','x',V([66],[80],s)[0]], ['dir','uarm',V([0.25,-1,0.05],[0.7,0.3,-0.6],s)], ['dir','farm',V([0.12,-1,0],[0.05,-1,0.1],s)], ['palm',[0,-1,0]]] };
-  const FLY = s => [['bdir','uarm',V([1,0,-0.25],[0.35,0,0.94],s)], ['bdir','farm',V([0.9,0,0.45],[-0.25,0,0.97],s)], ['bpalm',V([0,0,1],[-1,0,0.15],s)]];
-  T.機械飛鳥 = { cam:[0.5, 0.35], eq:'handle', lock:0, props:[...SEATP, ...BACKP], f:pre(SEAT, FLY) };
-  T.啞鈴飛鳥 = { cam:[1.15, 0.45], eq:'db', lock:0, props:BENCH, f:pre(LIE, s => [['bdir','uarm',V([0.95,0,-0.3],[0.2,0,1],s)], ['bdir','farm',V([0.9,0,0.2],[-0.1,0,1],s)], ['bpalm',V([0,0,1],[-1,0,0],s)]]) };
-  T.上斜飛鳥 = { ...T.啞鈴飛鳥, cam:[1.15, 0.35], props:INCLP(-60), f:pre(INCL(-60), s => T.啞鈴飛鳥.f(s).slice(LIE.length)) };
-  T.滑輪飛鳥 = { cam:[0.6, 0.2], eq:'handle', cable:[7,8,-2], f:s => [['rot','hip','x',12], ['bdir','uarm',V([0.95,0.3,-0.15],[0.3,-0.35,0.9],s)], ['bdir','farm',V([0.9,0.25,0.3],[-0.2,-0.25,0.95],s)], ['bpalm',V([0,0,1],[-1,0,0],s)]] };
-  T.站姿夾胸 = { ...T.滑輪飛鳥, eq:'db', cable:null };
+  // 飛鳥：手肘從頭到尾固定微彎，只有肩膀在轉，兩手最後在胸口正前方合起來；打開時挺胸、合起來時胸口微收
+  const FLY = (a0, a1, e, y0, y1) => s => [...ARC(a0, a1, e, y0, y1)(s), ['bpalm',V([0,0,1],[-1,0,0.1],Math.min(1, s * 1.1))]];
+  T.機械飛鳥 = { cam:[0.5, 0.35], eq:'handle', lock:0, props:[...SEATP, ...BACKP], tr:TR(-4,1,-9,3), f:pre(SEAT, FLY(-14,84,32,-0.04)) };
+  T.啞鈴飛鳥 = { cam:[0.75, 0.5], eq:'db', lock:0, props:BENCH, tr:TR(0,0,-8,0), f:pre(LIE, FLY(-12,80,28,0)) };
+  T.上斜飛鳥 = { ...T.啞鈴飛鳥, cam:[0.75, 0.4], props:INCLP(-60), f:pre(INCL(-60), FLY(-12,80,28,0)) };
+  const SPLIT = [['dir','thigh右',[0.12,-1,0.34]], ['dir','shin右',[0.06,-1,-0.06]], ['keep','foot右'], ['dir','thigh左',[0.12,-1,-0.2]], ['dir','shin左',[0.06,-1,-0.3]], ['rot','foot左','x',14]];   // 前後腳站
+  T.滑輪飛鳥 = { cam:[0.6, 0.2], eq:'handle', cable:[7,8,-3], tr:TR(8,18,-8,6), f:pre(SPLIT, FLY(-10,82,28,0.22,-0.42)) };
+  T.站姿夾胸 = { cam:[0.6, 0.15], eq:'db', frame:'upper', tr:TR(6,-1,2,-5), f:pre(SOFT, s => [...ARC(25,84,24,-1.7,0)(s), ['bpalm',V([-0.3,0,1],[-0.5,0.85,0],s)]]) };   // 站姿啞鈴內旋：從大腿旁往前上方抬、夾到胸口前
   // ── 肩 ──
   const OHP = s => [['bdir','uarm',V([0.9,-0.3,0.25],[0.32,1,0.06],s)], ['bdir','farm',V([0.05,1,0.1],[0.12,1,0],s)], ['bpalm',[0,0,1]]];
-  T.啞鈴肩推 = { cam:[0.55, 0.15], eq:'db', lock:0, props:[...SEATP, ...BACKP], frame:'upper', f:pre(SEAT, OHP) };
+  T.啞鈴肩推 = { cam:[0.55, 0.15], eq:'db', lock:0, tr:TR(-4,-1,-7,-2), props:[...SEATP, ...BACKP], frame:'upper', f:pre(SEAT, OHP) };
   T.機械肩推 = { ...T.啞鈴肩推, eq:'handle' };
   T.史密斯肩推 = { ...T.啞鈴肩推, eq:'bar', noPlates:1, barLen:6 };
   T.阿諾肩推 = { ...T.啞鈴肩推, f:pre(SEAT, s => [['bdir','uarm',V([0.4,-0.55,0.72],[0.32,1,0.06],s)], ['bdir','farm',V([-0.05,1,0.12],[0.12,1,0],s)], ['bpalm',V([0,0,-1],[0,0,1],s)]]) };
-  T.軍式推舉 = { cam:[0.9, 0.15], eq:'bar', f:s => [['bdir','uarm',V([0.55,-0.5,0.65],[0.3,1,0.08],s)], ['bdir','farm',V([0.05,1,0.2],[0.1,1,0],s)], ['bpalm',[0,0,1]]] };
-  const LAT = s => [['bdir','uarm',V([0.22,-1,0.08],[1,0.12,0.12],s)], ['bdir','farm',V([0.2,-1,0.15],[1,0.08,0.3],s)], ['bpalm',V([-1,0,0.1],[0,-1,0],s)]];
-  T.側平舉 = { cam:[0, 0.15], eq:'db', frame:'upper', f:LAT };
-  T.坐姿側平舉 = { ...T.側平舉, lock:0, props:SEATP, f:pre(SEAT, LAT) };
-  T.機械側平舉 = { ...T.坐姿側平舉, eq:'handle', props:[...SEATP, ...BACKP] };
+  T.軍式推舉 = { cam:[0.9, 0.15], eq:'bar', tr:TR(-5,2,-7,0), f:s => [['bdir','uarm',V([0.55,-0.5,0.65],[0.3,1,0.08],s)], ['bdir','farm',V([0.05,1,0.2],[0.1,1,0],s)], ['bpalm',[0,0,1]]] };
+  // 側平舉：開始時身體微微前傾、手在大腿旁；往上抬時髖和胸口跟著打直、肩膀微聳，手肘固定微彎、手臂略偏前（肩胛面）
+  const LAT = s => [...RAISE(12,92,0.28,16)(s), ['bpalm',V([-1,0,0.15],[0,-1,0.12],s)]];
+  T.側平舉 = { cam:[0.5, 0.15], eq:'db', frame:'upper', tr:TR(11,1,6,-5), f:pre(SOFT, LAT) };
+  T.坐姿側平舉 = { ...T.側平舉, lock:0, props:SEATP, tr:TR(12,2,6,-5), f:pre(SEAT, LAT) };
+  T.機械側平舉 = { ...T.坐姿側平舉, eq:'handle', props:[...SEATP, ...BACKP], tr:TR(0,-2,3,-5) };
   T.滑輪側平舉 = { ...T.側平舉, eq:'handle', cable:[-3,-6,0.5] };
+  // 呂小軍飛鳥：直臂從大腿旁往側面一路抬到頭頂，過了肩膀手掌轉向前／上
+  T.呂小軍飛鳥 = { cam:[0.4, 0.12], eq:'db', frame:'upper', tr:TR(12,-2,6,-6), f:pre(SOFT, s => [...RAISE(12,168,0.2,8)(s), ['bpalm',s < 0.5 ? V([-1,0,0.15],[0,-0.6,0.8],s * 2) : V([0,-0.6,0.8],[-0.35,0,1],s * 2 - 1)]]) };
   const FRONT = s => [['bdir','uarm',V([0.12,-1,0.18],[0.14,0.12,1],s)], ['bdir','farm',V([0.1,-1,0.22],[0.12,0.12,1],s)], ['bpalm',V([0,0,-1],[0,-1,0],s)]];
-  T.前平舉 = { cam:[1.2, 0.15], eq:'db', frame:'upper', f:FRONT };
-  T.槓片前平舉 = { ...T.前平舉, eq:'handle', f:s => [['bdir','uarm',V([0.05,-1,0.2],[0.06,0.12,1],s)], ['bdir','farm',V([-0.2,-1,0.25],[-0.25,0.12,1],s)], ['bpalm',[-1,0,0]]] };
-  T.直立划船 = { cam:[0.5, 0.15], eq:'bar', frame:'upper', f:s => [['bdir','uarm',V([0.12,-1,0.12],[0.95,0.25,0.1],s)], ['bdir','farm',V([-0.12,-1,0.12],[-0.9,-0.2,0.35],s)], ['bpalm',[0,0,-1]]] };
-  T.俯身反向飛鳥 = { cam:[0.25, 0.4], eq:'db', frame:'upper', f:s => [...BEND(50), ['dir','uarm',V([0.15,-1,0.08],[1,0.05,-0.05],s)], ['dir','farm',V([0.12,-1,0.15],[1,0,0.15],s)], ['palm',V([-1,0,0],[0,-1,0],s)]] };
-  T.機械反向飛鳥 = { cam:[2.6, 0.3], eq:'handle', lock:0, props:SEATP, frame:'upper', f:pre(SEAT, s => [['bdir','uarm',V([0.12,0.05,1],[1,0.05,-0.12],s)], ['bdir','farm',V([0.1,0.05,1],[1,0.05,0.05],s)], ['bpalm',[-1,0,0]]]) };
-  T.滑輪反向飛鳥 = { cam:[2.6, 0.25], eq:'handle', cable:[-5,4.5,4], frame:'upper', f:s => [['bdir','uarm',V([-0.25,0.05,1],[1,0.05,-0.1],s)], ['bdir','farm',V([-0.3,0.05,1],[1,0.05,0.05],s)], ['bpalm',V([-1,0,0],[0,0,1],s)]] };
-  T.面拉 = { cam:[0.7, 0.2], eq:'handle', cable:[0,5.5,10], frame:'upper', f:s => [['bdir','uarm',V([0.18,0.15,1],[0.95,0.25,-0.15],s)], ['bdir','farm',V([0.12,0.15,1],[-0.1,0.75,0.65],s)], ['bpalm',V([-1,0,0],[0,0,1],s)]] };
-  T.聳肩 = { cam:[0.3, 0.1], eq:'db', frame:'upper', zoom:1.5, at:1, f:s => [...HANG, ['palm',[-1,0,0]], ['rot','clav','z',V([0],[26],s)[0]]] };
+  T.前平舉 = { cam:[1.2, 0.15], eq:'db', frame:'upper', tr:TR(8,-3,5,-5), f:pre(SOFT, FRONT) };
+  T.槓片前平舉 = { ...T.前平舉, eq:'plate', f:s => [...SOFT, ['bdir','uarm',V([0.05,-1,0.2],[0.06,0.12,1],s)], ['bdir','farm',V([-0.2,-1,0.25],[-0.25,0.12,1],s)], ['bpalm',[-1,0,0]]] };
+  T.直立划船 = { cam:[0.5, 0.15], eq:'bar', frame:'upper', tr:TR(8,-1,5,-6), f:s => [...SOFT, ['bdir','uarm',V([0.12,-1,0.12],[0.95,0.25,0.1],s)], ['bdir','farm',V([-0.12,-1,0.12],[-0.9,-0.2,0.35],s)], ['bpalm',[0,0,-1]]] };
+  // 反向飛鳥：一樣手肘固定微彎，往後打開時挺胸、肩胛夾起來，身體跟著抬一點
+  const REV = (a0, a1, e, y0, y1, p0, p1) => s => [...ARC(a0, a1, e, y0, y1)(s), ['bpalm',V(p0,p1,s)]];
+  T.俯身反向飛鳥 = { cam:[0.45, 0.35], eq:'db', frame:'upper', tr:TR(0,-7,6,-7), f:pre(BEND(62), REV(78,-6,18,-0.1,0.05,[-1,0,0],[0,0,1])) };
+  T.機械反向飛鳥 = { cam:[2.5, 0.3], eq:'handle', lock:0, props:[...SEATP, ['box',[0,3.1,1.75],[2.2,3.4,0.4]]], frame:'upper', tr:TR(5,2,5,-6), f:pre(SEAT, REV(80,-6,16,0.03,0.03,[-1,0,0],[-0.2,0,1])) };
+  T.滑輪反向飛鳥 = { cam:[2.5, 0.25], eq:'handle', cable:[-5,4.5,4], frame:'upper', tr:TR(6,0,6,-6), f:pre(SOFT, REV(98,-6,14,0.05,0.05,[-1,0,0],[0,0,1])) };
+  T.面拉 = { cam:[0.7, 0.2], eq:'handle', cable:[0,5.5,10], frame:'upper', tr:TR(6,-6,6,-7), f:s => [...SOFT, ['bdir','uarm',V([0.18,0.15,1],[0.95,0.25,-0.15],s)], ['bdir','farm',V([0.12,0.15,1],[-0.1,0.75,0.65],s)], ['bpalm',V([-1,0,0],[0,0,1],s)]] };
+  T.聳肩 = { cam:[0.3, 0.1], eq:'db', frame:'upper', zoom:1.1, tr:TR(7,3,4,-3), f:s => [...SOFT, ...HANG, ['palm',[-1,0,0]], ['rot','clav','z',V([-4],[34],s)[0]]] };
   // ── 手臂 ──
   const CURL = (p0, p1) => s => [['bdir','uarm',V([0.12,-1,0.02],[0.12,-1,0.12],s)], ['bdir','farm',V([0.12,-1,0.12],[0.03,0.6,0.8],s)], ['bpalm',V(p0,p1,s)]];
-  T.彎舉 = { cam:[1.1, 0.1], eq:'db', frame:'upper', f:CURL([0,0,1],[0,0.83,-0.55]) };
+  T.彎舉 = { cam:[1.1, 0.1], eq:'db', frame:'upper', tr:TR(4,-3,3,-3), f:CURL([0,0,1],[0,0.83,-0.55]) };
   T.槓鈴彎舉 = { ...T.彎舉, eq:'bar', barLen:4.5, f:CURL([0,0,1],[0,0.83,-0.55]) };
   T.槌式彎舉 = { ...T.彎舉, f:CURL([-1,0,0],[-1,0,0]) };
   T.滑輪彎舉 = { ...T.彎舉, eq:'handle', cable:[0,-7,5] };
@@ -115,36 +131,36 @@ const FIG_DEMO = (() => {
   T.腕彎舉 = { cam:[1.45, 0.2], eq:'db', lock:0, props:SEATP, zoom:2, frame:'upper', f:WRIST(1, 1) };
   T.反向腕彎舉 = { ...T.腕彎舉, f:WRIST(-1, -1) };
   T.握力 = { cam:[1.0, 0.2], frame:'upper', zoom:1.5, f:s => [['bdir','uarm',[0.15,-1,0.1]], ['bdir','farm',[0.1,-0.2,1]], ['bpalm',[-1,0,0]], ['grip',V([0.15],[1.1],s)[0]]] };
-  T.三頭下壓 = { cam:[1.2, 0.15], eq:'handle', cable:[0,9,3], frame:'upper', f:s => [['bdir','uarm',V([0.12,-1,0.15],[0.12,-1,0.06],s)], ['bdir','farm',V([0.05,0.3,1],[0.05,-1,0.1],s)], ['bpalm',V([0,-1,0],[0,0,-1],s)]] };
-  T.單手下壓 = { ...T.三頭下壓, f:s => [['bdir','uarm右',V([0.12,-1,0.15],[0.12,-1,0.06],s)], ['bdir','farm右',V([0.05,0.3,1],[0.05,-1,0.1],s)], ['bpalm',[-1,0,0]]] };
+  T.三頭下壓 = { cam:[1.2, 0.15], eq:'handle', cable:[0,9,3], frame:'upper', tr:TR(8,13,0,5), f:s => [...SOFT, ['bdir','uarm',V([0.12,-1,0.15],[0.12,-1,0.06],s)], ['bdir','farm',V([0.05,0.3,1],[0.05,-1,0.1],s)], ['bpalm',V([0,-1,0],[0,0,-1],s)]] };
+  T.單手下壓 = { ...T.三頭下壓, one:1, f:s => [...SOFT, ['bdir','uarm右',V([0.12,-1,0.15],[0.12,-1,0.06],s)], ['bdir','farm右',V([0.05,0.3,1],[0.05,-1,0.1],s)], ['bpalm',[-1,0,0]]] };
   const OHE = s => [['bdir','uarm',[0.15,1,0.06]], ['bdir','farm',V([-0.15,-0.6,-0.78],[0.05,1,0.05],s)], ['bpalm',[0,0,1]]];
-  T.過頭三頭 = { cam:[1.57, 0.15], eq:'db', frame:'upper', f:OHE };
-  T.滑輪過頭三頭 = { ...T.過頭三頭, eq:'handle', cable:[0,-3,-7] };
+  T.過頭三頭 = { cam:[1.57, 0.15], eq:'goblet', frame:'upper', tr:TR(-3,1,-6,-1), f:pre(SOFT, OHE) };
+  T.滑輪過頭三頭 = { ...T.過頭三頭, eq:'handle', cable:[0,-3,-7], tr:TR(8,16,0,3) };
   T.三頭後踢 = { cam:[1.45, 0.12], eq:'db', f:s => [...BEND(45), ['dir','uarm',[0.12,0.1,-1]], ['dir','farm',V([0.05,-1,0.05],[0.05,0.12,-1],s)], ['palm',[-1,0,0]]] };
   T.仰臥三頭 = { cam:[1.3, 0.35], eq:'bar', barLen:4.5, lock:0, props:BENCH, f:pre(LIE, s => [['dir','uarm',[0.12,1,-0.3]], ['dir','farm',V([0.02,-0.2,-1],[0.1,1,-0.25],s)], ['palm',[0,0.3,1]]]) };
-  T.雙槓 = { cam:[1.2, 0.15], zoom:1.3, eq:'rails', lock:0, anchor:'hands', f:s => [['rot','hip','x',15], ['dir','uarm',V([0.25,-1,-0.1],[0.3,-0.3,-0.9],s)], ['dir','farm',[0.06,-1,0.05]], ['palm',[-1,0,0]], ['dir','thigh',[0.1,-1,0.15]], ['dir','shin',[0.05,-0.6,-0.8]]] };
+  T.雙槓 = { cam:[1.2, 0.15], zoom:1.05, tr:TR(-6,12,-4,4), eq:'rails', lock:0, anchor:'hands', f:s => [['rot','hip','x',15], ['dir','uarm',V([0.25,-1,-0.1],[0.3,-0.3,-0.9],s)], ['dir','farm',[0.06,-1,0.05]], ['palm',[-1,0,0]], ['dir','thigh',[0.1,-1,0.15]], ['dir','shin',[0.05,-0.6,-0.8]]] };
   T.機械雙槓 = { cam:[1.3, 0.15], eq:'handle', lock:0, props:[...SEATP, ...BACKP], f:pre(SEAT, s => [['dir','uarm',V([0.3,-0.3,-0.9],[0.25,-1,-0.1],s)], ['dir','farm',[0.06,-1,0.05]], ['palm',[-1,0,0]]]) };
   // ── 背 ──
   const PULL = (p, end) => s => [['dir','uarm',V([0.42,1,0.05],end || [0.9,-0.4,-0.15],s)], ['dir','farm',V([0.35,1,0.05],[-0.05,1,0.12],s)], ['bpalm',p]];
-  T.引體向上 = { cam:[2.6, 0.12], eq:'bar', noPlates:1, barLen:5.5, lock:0, anchor:'hands', f:pre([['dir','thigh',[0.08,-1,0.05]], ['dir','shin',[0.04,-1,-0.3]]], PULL([0,0,1])) };
+  T.引體向上 = { cam:[2.6, 0.12], eq:'bar', noPlates:1, barLen:5.5, lock:0, anchor:'hands', tr:TR(2,-14,3,-9), f:pre([['dir','thigh',[0.08,-1,0.05]], ['dir','shin',[0.04,-1,-0.3]]], PULL([0,0,1])) };
   T.反手引體 = { ...T.引體向上, f:pre([['dir','thigh',[0.08,-1,0.05]], ['dir','shin',[0.04,-1,-0.3]]], s => [['dir','uarm',V([0.25,1,0.05],[0.45,-0.7,0.5],s)], ['dir','farm',V([0.2,1,0.05],[-0.05,1,0.15],s)], ['bpalm',[0,0,-1]]]) };
-  T.下拉 = { cam:[2.6, 0.15], eq:'bar', noPlates:1, barLen:5.5, lock:0, props:SEATP, f:pre([...SEAT, ['rot','hip','x',-12]], PULL([0,0,1])) };
-  T.站姿下拉 = { ...T.下拉, lock:1, props:null, f:pre([['rot','hip','x',-8]], PULL([0,0,1])) };
-  T.直臂下拉 = { cam:[1.45, 0.1], eq:'bar', noPlates:1, barLen:3.5, cable:[0,9,7], f:s => [['rot','hip','x',22], ['dir','uarm',V([0.2,0.75,0.65],[0.15,-1,-0.1],s)], ['dir','farm',V([0.18,0.75,0.68],[0.12,-1,-0.05],s)], ['bpalm',[0,-1,0]]] };
-  const ROW = p => s => [...BEND(56), ['rot','spine','x',5], ['dir','uarm',V([0.14,-1,0.08],[0.35,-0.25,-0.88],s)], ['dir','farm',V([0.12,-1,0.06],[0.05,-1,0.3],s)], ['palm',p]];
+  T.下拉 = { cam:[2.6, 0.15], eq:'bar', noPlates:1, barLen:5.5, lock:0, props:SEATP, tr:TR(-2,-18,4,-9), f:pre(SEAT, PULL([0,0,1])) };
+  T.站姿下拉 = { ...T.下拉, lock:1, props:null, tr:TR(4,-9,4,-8), f:pre(SOFT, PULL([0,0,1])) };
+  T.直臂下拉 = { cam:[1.45, 0.1], eq:'bar', noPlates:1, barLen:3.5, cable:[0,9,7], tr:TR(30,10,4,-5), f:s => [...SOFT, ['dir','uarm',V([0.2,0.75,0.65],[0.15,-1,-0.1],s)], ['dir','farm',V([0.18,0.75,0.68],[0.12,-1,-0.05],s)], ['bpalm',[0,-1,0]]] };
+  const ROW = p => s => [...BEND(56), ...TR(4,-6,6,-7)(s), ['dir','uarm',V([0.14,-1,0.08],[0.35,-0.25,-0.88],s)], ['dir','farm',V([0.12,-1,0.06],[0.05,-1,0.3],s)], ['palm',p]];
   T.槓鈴划船 = { cam:[1.15, 0.2], eq:'bar', f:ROW([0,0,-1]) };
   T.啞鈴划船 = { ...T.槓鈴划船, eq:'db', f:ROW([-1,0,0]) };
-  T.單手划船 = { ...T.槓鈴划船, eq:'db', f:s => [...BEND(55), ['dir','uarm右',V([0.14,-1,0.08],[0.35,-0.25,-0.88],s)], ['dir','farm右',V([0.12,-1,0.06],[0.05,-1,0.3],s)], ['dir','uarm左',[0.15,-1,0.35]], ['dir','farm左',[0.1,-1,0.3]], ['palm',[-1,0,0]]] };
-  T.坐姿划船 = { cam:[1.45, 0.15], eq:'handle', lock:0, props:SEATP, f:pre(SEAT, s => [['bdir','uarm',V([0.12,-0.05,1],[0.33,-0.85,-0.42],s)], ['bdir','farm',V([0.1,-0.05,1],[-0.05,0.08,1],s)], ['bpalm',[-1,0,0]]]) };
+  T.單手划船 = { ...T.槓鈴划船, eq:'db', one:1, props:[['box',[-2.2,-3.8,5.2],[2.2,0.5,4.6]], ['box',[-2.2,-6.2,5.2],[0.7,4.2,0.7]]], f:s => [...BEND(62), ...TR(1,0,1,-2)(s), ['rot','spine','y',V([3],[-8],s)[0]], ['dir','uarm右',V([0.14,-1,0.08],[0.35,-0.25,-0.88],s)], ['dir','farm右',V([0.12,-1,0.06],[0.05,-1,0.3],s)], ['dir','uarm左',[0.15,-1,0.35]], ['dir','farm左',[0.1,-1,0.3]], ['palm',[-1,0,0]]] };
+  T.坐姿划船 = { cam:[1.45, 0.15], eq:'handle', lock:0, props:SEATP, tr:TR(16,-7,10,-7), f:pre(SEAT, s => [['bdir','uarm',V([0.12,-0.05,1],[0.33,-0.85,-0.42],s)], ['bdir','farm',V([0.1,-0.05,1],[-0.05,0.08,1],s)], ['bpalm',[-1,0,0]]]) };
   T.山羊挺身 = { cam:[1.5, 0.2], lock:0, grip:0.4, props:[['box',[0,-1.3,-2.6],[2.8,1.0,4.5]]], f:s => [['body','x',90], ['rot','hip','x',V([70],[0],s)[0]], ['bdir','uarm',[0.45,-0.55,0.7]], ['bdir','farm',[-0.95,0.25,0.15]]] };
   // ── 腿 ──
   const SQ = (h, arms) => s => [['rot','hip','x',V([0],[h],s)[0]], ['dir','thigh',V([0.18,-1,0.06],[0.36,-0.25,0.9],s)], ['dir','shin',V([0.06,-1,0],[0.17,-0.8,-0.58],s)], ['keep','foot'], ...arms];
-  T.深蹲 = { cam:[1.1, 0.15], eq:'bar', f:SQ(38, [['bdir','uarm',[0.85,-0.35,-0.4]], ['bdir','farm',[0.05,0.95,-0.3]], ['bpalm',[0,0,1]]]) };
-  T.前蹲舉 = { ...T.深蹲, f:SQ(22, [['bdir','uarm',[0.3,0.1,0.95]], ['bdir','farm',[-0.45,0.5,-0.75]], ['bpalm',[0,1,0]], ['grip',0.4]]) };
-  T.高腳杯深蹲 = { ...T.深蹲, eq:'db', f:SQ(25, [['bdir','uarm',[0.3,-0.65,0.7]], ['bdir','farm',[-0.6,0.75,0.3]], ['bpalm',[-1,0,0]]]) };
-  T.哈克深蹲 = { ...T.深蹲, eq:'handle', f:SQ(20, [['bdir','uarm',[0.6,-0.6,-0.5]], ['bdir','farm',[0.05,0.95,0.2]], ['bpalm',[-1,0,0]]]) };
-  T.跨步蹲 = { cam:[1.5, 0.12], eq:'db', f:s => [['dir','thigh右',V([0.1,-1,0.22],[0.12,-0.12,1],s)], ['dir','shin右',V([0.05,-1,0],[0.05,-1,-0.22],s)], ['keep','foot右'],
-    ['dir','thigh左',V([0.1,-1,-0.3],[0.1,-1,0.05],s)], ['dir','shin左',V([0.05,-0.85,-0.5],[0.05,-0.15,-1],s)], ['rot','foot左','x',40], ...HANG, ['palm',[-1,0,0]]] };
+  T.深蹲 = { cam:[1.1, 0.15], eq:'bar', f:SQ(38, [['bdir','uarm',[0.55,-0.75,-0.55]], ['bdir','farm',[0.2,0.95,-0.05]], ['bpalm',[0,0,1]]]) };
+  T.前蹲舉 = { ...T.深蹲, f:SQ(22, [['bdir','uarm',[0.12,-0.05,1]], ['bdir','farm',[-0.75,0.35,-0.5]], ['bpalm',[0,-1,0]], ['grip',0.6]]) };
+  T.高腳杯深蹲 = { ...T.深蹲, eq:'goblet', f:SQ(25, [['bdir','uarm',[0.3,-0.65,0.7]], ['bdir','farm',[-0.6,0.75,0.3]], ['bpalm',[-1,0,0]]]) };
+  T.哈克深蹲 = { ...T.深蹲, eq:'handle', props:INCLP(-22).slice(0, 1), f:s => [['body','x',-22], ['rot','neck','x',10], ['dir','thigh',V([0.16,-0.9,0.42],[0.32,0.05,1],s)], ['dir','shin',V([0.06,-0.92,0.38],[0.14,-1,-0.12],s)], ['keep','foot'], ['bdir','uarm',[0.35,-0.85,0.35]], ['bdir','farm',[0.05,0.75,0.7]], ['bpalm',[-1,0,0]]] };
+  T.跨步蹲 = { cam:[1.3, 0.12], eq:'db', tr:TR(2,8), f:s => [['dir','thigh右',V([0.1,-1,0.22],[0.12,-0.12,1],s)], ['dir','shin右',V([0.05,-1,0],[0.05,-1,-0.22],s)], ['keep','foot右'],
+    ['dir','thigh左',V([0.1,-1,-0.3],[0.1,-1,0.05],s)], ['dir','shin左',V([0.05,-0.85,-0.5],[0.05,0.12,-1],s)], ['dir','foot左',V([0.05,-0.75,0.65],[0.05,-0.9,0.45],s)], ...HANG, ['palm',[-1,0,0]]] };
   T.腿伸 = { cam:[1.5, 0.1], eq:'handle', lock:0, props:[...SEATP, ...BACKP], f:s => [...SEAT.filter(o => o[1] !== 'shin'), ['dir','shin',V([0.05,-1,0.15],[0.05,0.1,1],s)], ['dir','uarm',[0.3,-1,-0.1]], ['dir','farm',[0.1,-1,0.15]], ['palm',[-1,0,0]]] };
   T.腿推 = { cam:[1.45, 0.2], eq:'handle', lock:0, props:INCLP(-50), f:s => [['body','x',-50], ['y',-2.6], ['dir','thigh',V([0.2,0.95,0.25],[0.14,0.62,0.77],s)], ['dir','shin',V([0.06,0.1,1],[0.12,0.62,0.77],s)], ['dir','foot',[0.1,0.8,-0.6]], ['bdir','uarm',[0.2,-1,0.1]], ['bdir','farm',[0.1,-0.2,1]], ['bpalm',[-1,0,0]]] };
   const DL = (h, th, sh, arm) => s => [['rot','hip','x',V([0],[h],s)[0]], ['rot','spine','x',V([0],[8],s)[0]], ['dir','thigh',V([0.15,-1,0.05],th,s)], ['dir','shin',V([0.06,-1,0.05],sh,s)], ['keep','foot'], ['dir','uarm',arm || [0.14,-1,0.02]], ['dir','farm',arm || [0.14,-1,0.02]], ['palm',[0,0,-1]]];
@@ -152,26 +168,26 @@ const FIG_DEMO = (() => {
   T.羅馬尼亞硬舉 = { ...T.硬舉, f:DL(72, [0.15,-1,0.18], [0.06,-1,-0.1]) };
   T.啞鈴羅馬尼亞 = { ...T.羅馬尼亞硬舉, eq:'db' };
   T.相撲硬舉 = { ...T.硬舉, cam:[0.7, 0.15], f:s => [['rot','hip','x',V([0],[40],s)[0]], ['dir','thigh',V([0.42,-1,0.12],[0.72,-0.55,0.42],s)], ['dir','shin',V([0.3,-1,0],[0.32,-0.92,-0.25],s)], ['keep','foot'], ['dir','uarm',[0.03,-1,0.02]], ['dir','farm',[0.02,-1,0.02]], ['palm',[0,0,-1]]] };
-  T.臀推 = { cam:[1.2, 0.25], eq:'bar', lock:0, props:[['box',[0,-1.4,-4.9],[6,3.9,2.2]]], f:s => [['body','x',V([-62],[-88],s)[0]], ['y',V([-0.92],[0.9],s)[0]], ['dir','thigh',V([0.25,0.45,0.85],[0.25,0.02,1],s)], ['dir','shin',[0.05,-1,0.1]], ['keep','foot'], ['bdir','uarm',[0.55,-0.83,-0.05]], ['bdir','farm',[-0.25,-0.45,0.85]], ['bpalm',[0,-1,0]]] };
+  T.臀推 = { cam:[1.2, 0.25], eq:'bar', lock:0, props:[['box',[0,-1.4,-4.9],[6,3.9,2.2]]], f:s => [['body','x',V([-62],[-88],s)[0]], ['y',V([-0.92],[0.9],s)[0]], ['dir','thigh',V([0.25,0.45,0.85],[0.25,0.02,1],s)], ['dir','shin',[0.05,-1,0.1]], ['keep','foot'], ['bdir','uarm',[0.42,-0.9,0.05]], ['bdir','farm',[-0.12,-0.95,0.32]], ['bpalm',[0,0,-1]]] };
   T.坐姿腿彎舉 = { cam:[1.5, 0.1], eq:'handle', lock:0, props:[...SEATP, ...BACKP], f:s => [...SEAT.filter(o => o[1] !== 'shin'), ['dir','shin',V([0.05,-0.05,1],[0.05,-0.85,-0.5],s)], ['dir','uarm',[0.3,-1,-0.1]], ['dir','farm',[0.1,-1,0.15]], ['palm',[-1,0,0]]] };
   T.俯臥腿彎舉 = { cam:[1.5, 0.25], eq:'handle', lock:0, props:[['box',[0,-1.4,-1.5],[2.8,0.8,10]]], f:s => [['body','x',90], ['dir','shin',V([0.06,0,-1],[0.06,0.95,-0.3],s)], ['bdir','uarm',[0.3,0.9,0.3]], ['bdir','farm',[0.1,0.3,0.95]], ['bpalm',[0,0,-1]]] };
-  T.腿後踢 = { cam:[1.5, 0.12], eq:'handle', f:s => [['rot','hip','x',35], ['dir','thigh右',V([0.1,-0.95,0.3],[0.1,0.25,-0.97],s)], ['dir','shin右',V([0.05,-1,0.05],[0.05,-0.1,-1],s)], ['bdir','uarm',[0.2,-0.6,0.8]], ['bdir','farm',[0.05,0,1]], ['bpalm',[-1,0,0]]] };
+  T.腿後踢 = { cam:[1.5, 0.12], eq:'handle', f:s => [['rot','hip','x',35], ['dir','thigh右',V([0.1,-0.95,0.3],[0.1,-0.12,-0.97],s)], ['dir','shin右',V([0.05,-1,0.05],[0.05,-0.1,-1],s)], ['bdir','uarm',[0.2,-0.6,0.8]], ['bdir','farm',[0.05,0,1]], ['bpalm',[-1,0,0]]] };
   T.腿外展 = { cam:[0, 0.6], lock:0, props:[...SEATP, ...BACKP], grip:0.5, f:s => [['dir','thigh',V([0.05,-0.05,1],[0.6,-0.05,0.8],s)], ['dir','shin',V([0.03,-1,0.1],[0.3,-1,0.1],s)], ['keep','foot'], ['y',-3.6], ['dir','uarm',[0.3,-1,-0.1]], ['dir','farm',[0.1,-1,0.15]]] };
   T.腿內收 = { ...T.腿外展, f:s => T.腿外展.f(1 - s) };
   T.提踵 = { cam:[1.5, 0.05], eq:'db', frame:'lower', zoom:1.2, f:s => [['rot','foot','x',V([0],[30],s)[0]], ...HANG, ['palm',[-1,0,0]]] };
-  T.坐姿提踵 = { cam:[1.5, 0.1], lock:0, props:SEATP, frame:'lower', zoom:0.85, f:s => [...SEAT.filter(o => o[0] !== 'keep'), ['rot','foot','x',V([0],[28],s)[0]], ['bdir','uarm',[0.25,-0.8,0.55]], ['bdir','farm',[0.05,-0.6,0.8]]] };
+  T.坐姿提踵 = { cam:[1.5, 0.1], lock:0, props:SEATP, frame:'lower', zoom:0.85, f:s => [...SEAT.filter(o => o[0] !== 'keep'), ['rot','foot','x',V([0],[28],s)[0]], ['rot','hip','x',12], ['bdir','uarm',[0.18,-0.88,0.45]], ['bdir','farm',[0.04,-0.85,0.5]]] };
   // ── 核心 ──
   T.捲腹 = { cam:[1.5, 0.2], f:s => [['body','x',-90], ...KNEEUP, ['rot','spine','x',V([0],[40],s)[0]], ['rot','neck','x',V([0],[10],s)[0]], ...HEAD] };
-  T.槓片捲腹 = { ...T.捲腹, eq:'handle', f:s => [['body','x',-90], ...KNEEUP, ['rot','spine','x',V([0],[40],s)[0]], ['bdir','uarm',[0.35,-0.6,0.7]], ['bdir','farm',[-0.75,0.45,0.5]], ['bpalm',[0,0,-1]]] };
+  T.槓片捲腹 = { ...T.捲腹, eq:'plate', f:s => [['body','x',-90], ...KNEEUP, ['rot','spine','x',V([0],[40],s)[0]], ['bdir','uarm',[0.35,-0.6,0.7]], ['bdir','farm',[-0.75,0.45,0.5]], ['bpalm',[0,0,-1]]] };
   T.機械捲腹 = { cam:[1.5, 0.1], eq:'handle', lock:0, props:SEATP, f:pre(SEAT, s => [['rot','spine','x',V([0],[35],s)[0]], ['bdir','uarm',[0.35,-0.55,0.75]], ['bdir','farm',[-0.3,0.9,0.3]], ['bpalm',[0,0,-1]]]) };
   T.跪姿捲腹 = { cam:[1.5, 0.12], eq:'handle', cable:[0,9,3], f:s => [['dir','thigh',[0.12,-1,0.05]], ['dir','shin',[0.05,-0.05,-1]], ['dir','foot',[0.05,-0.3,-1]], ['rot','hip','x',V([15],[45],s)[0]], ['rot','spine','x',V([0],[30],s)[0]], ['bdir','uarm',[0.3,0.6,0.75]], ['bdir','farm',[-0.5,0.85,-0.1]], ['bpalm',[-1,0,0]]] };
   T.單槓抬腿 = { cam:[1.3, 0.1], eq:'bar', noPlates:1, barLen:5.5, lock:0, f:s => [['dir','uarm',[0.32,1,0]], ['dir','farm',[0.3,1,0]], ['bpalm',[0,0,1]], ['dir','thigh',V([0.08,-1,0.05],[0.14,0.2,1],s)], ['dir','shin',V([0.04,-1,0.05],[0.06,-0.85,0.5],s)]] };
   T.撐體抬腿 = { ...T.單槓抬腿, eq:'handle', f:s => [['dir','uarm',[0.2,-1,-0.05]], ['dir','farm',[0.05,0,1]], ['palm',[-1,0,0]], ['dir','thigh',V([0.08,-1,0.05],[0.14,0.2,1],s)], ['dir','shin',V([0.04,-1,0.05],[0.06,-0.85,0.5],s)]] };
   T.空中腳踏車 = { cam:[1.2, 0.35], period:3.2, f:(s, a) => { const k = (a + 1) / 2; return [['body','x',-90], ['rot','spine','x',28], ['rot','spine','y',-25 * a], ...HEAD,
     ['dir','thigh右',V([0.12,0.25,1],[0.12,0.85,0.5],k)], ['dir','shin右',V([0.05,0.25,1],[0.05,-0.6,0.8],k)], ['dir','thigh左',V([0.12,0.25,1],[0.12,0.85,0.5],1 - k)], ['dir','shin左',V([0.05,0.25,1],[0.05,-0.6,0.8],1 - k)]]; } };
-  T.轉體 = { cam:[0.4, 0.35], eq:'handle', period:3.2, f:(s, a) => [['rot','hip','x',-40], ['dir','thigh',[0.15,0.55,0.83]], ['dir','shin',[0.05,-0.3,0.95]], ['rot','spine','y',30 * a], ['bdir','uarm',[0.3,-0.5,0.8]], ['bdir','farm',[-0.75,0.3,0.6]], ['bpalm',[-1,0,0]]] };
+  T.轉體 = { cam:[0.4, 0.35], eq:'plate', period:3.2, f:(s, a) => [['rot','hip','x',-40], ['dir','thigh',[0.15,0.55,0.83]], ['dir','shin',[0.05,-0.3,0.95]], ['rot','spine','y',30 * a], ['bdir','uarm',[0.3,-0.5,0.8]], ['bdir','farm',[-0.75,0.3,0.6]], ['bpalm',[-1,0,0]]] };
   T.健腹輪 = { cam:[1.5, 0.15], eq:'handle', f:s => [['dir','thigh',V([0.12,-1,0.1],[0.12,-0.55,-0.83],s)], ['dir','shin',[0.05,-0.05,-1]], ['dir','foot',[0.05,-0.3,-1]], ['rot','hip','x',V([70],[82],s)[0]], ['dir','uarm',V([0.15,-1,0.15],[0.12,-0.3,1],s)], ['dir','farm',V([0.15,-1,0.15],[0.12,-0.3,1],s)], ['palm',[0,-1,0]]] };
-  T.棒式 = { cam:[1.4, 0.2], grip:0.5, f:s => [['body','x',V([88],[85],s)[0]], ['dir','uarm',[0.15,-1,0]], ['dir','farm',[-0.1,0,1]], ['palm',[0,-1,0]]] };
+  T.棒式 = { cam:[1.4, 0.2], grip:0.5, tr:TR(0,0,-2,2), f:s => [['body','x',V([88],[85],s)[0]], ['dir','uarm',[0.15,-1,0]], ['dir','farm',[-0.1,0,1]], ['palm',[0,-1,0]]] };
   return { period:2.4, times:0, palmSign:-1, thumbDeg:40, sh:{ from:40, up:0.3, max:36, fwd:14, back:12, part:0.4 }, T };   // sh＝肩帶跟手臂連動（度）   // times＝播幾次就自動縮起來（0＝一直播）
 })();
 const FIG_SKINS = {
@@ -570,10 +586,10 @@ const FIG3D = (() => {
     }
     let animY = 0;
     // 重心：整個人以腳底為支點往前傾，用彈簧追目標角度（開始跑會先多傾一點、停下會先往後回擺）
-    let baseY = 0, lean = 0, lv = 0, lt = 0;
+    let baseY = 0, baseZ = 0, lean = 0, lv = 0, lt = 0;
     function applyLean() { const g = ground ?? -8.3, c = Math.cos(lean), s = Math.sin(lean);
-      grp.rotation.x = lean; grp.position.y = baseY + g - g * c; grp.position.z = -g * s; }
-    function setY(y) { baseY = y; applyLean(); }
+      grp.rotation.x = lean; grp.position.y = baseY + g - g * c; grp.position.z = baseZ - g * s; }
+    function setY(y, z = 0) { baseY = y; baseZ = z; applyLean(); }
     function leanStep(now) {
       const dt = lt ? Math.min(0.05, (now - lt) / 1000) : 0; lt = now;
       const tg = (FIG_MOTION.lean[curName] || 0) * Math.PI / 180;   // 人物面向 +z，往前傾是正角度
@@ -630,9 +646,10 @@ const FIG3D = (() => {
         const kind = op[0], part0 = typeof op[1] === 'string' ? op[1] : '', side = part0 && part0.endsWith('右') ? 1 : part0 && part0.endsWith('左') ? 2 : 0, part = part0 ? part0.replace(/[右左]$/, '') : part0;
         if (kind === 'body') { add(0, { k:'rot', ax:AX[op[1]], deg:op[2] }); continue; }
         if (kind === 'palm' || kind === 'bpalm') { palmT = { v:V3(op[1]), body:kind === 'bpalm' }; continue; }
-        const list = J[part]; if (!list) continue;
+        const list = J[part]; if (list == null) continue;
         if (part === 'spine' || part === 'neck') { list.forEach(bi => add(bi, { k:'rot', ax:AX[op[2]], deg:op[3] / list.length })); continue; }
-        if (part === 'hip' || part === 'root' || part === 'chest') { add(list[0], { k:'rot', ax:AX[op[2]], deg:op[3] }); continue; }
+        if (part === 'chest') { add(J.chest, { k:'rot', ax:AX[op[2]], deg:op[3] }); continue; }
+        if (part === 'hip' || part === 'root') { add(list[0], { k:'rot', ax:AX[op[2]], deg:op[3] }); continue; }
         list.forEach((bi, s) => { if (side && s !== side - 1) return; const L = s === 1;
           if (kind === 'rot') { const ax = L ? MX(AX[op[2]]) : AX[op[2]]; add(bi, { k:'rot', ax, deg:L ? -op[3] : op[3] }); }
           else if (kind === 'dir' || kind === 'bdir' || kind === 'keep') add(bi, { k:kind, seg:part, v:kind === 'keep' ? null : (L ? MX(V3(op[2])) : V3(op[2])), L }); });
@@ -713,14 +730,18 @@ const FIG3D = (() => {
     function eqUpdate() {
       if (!eqT || !play || !play.name.startsWith('示範:')) { eqG.visible = false; return; }
       eqG.visible = true; eqMat.color.copy(U.ink.value); eqMat2.color.copy(U.ink.value);
-      const H = hands(), e = eqT.eq || '', all = [EQ.bar, ...EQ.pl, ...EQ.db.flat(), ...EQ.cab]; all.forEach(o => { o.visible = false; });
+      const H = hands(), J0 = joints(), e = eqT.eq || '', all = [EQ.bar, ...EQ.pl, ...EQ.db.flat(), ...EQ.cab]; all.forEach(o => { o.visible = false; });
       if (e === 'bar') { const c = H.R.clone().add(H.L).multiplyScalar(0.5), d = H.R.clone().sub(H.L).normalize(), half = eqT.barLen || 6.5;
         rod(EQ.bar, c.clone().addScaledVector(d, -half), c.clone().addScaledVector(d, half), 0.1);
         if (!eqT.noPlates) [-1, 1].forEach((k, j) => rod(EQ.pl[j], c.clone().addScaledVector(d, k * (half - 1.1)), c.clone().addScaledVector(d, k * (half - 0.6)), 1.0)); }
-      if (e === 'db' || e === 'handle') [[H.R, H.aR], [H.L, H.aL]].forEach(([p, a], j) => { const D = EQ.db[j], w = e === 'db' ? 0.62 : 0.5;
+      if (e === 'db' || e === 'handle') [[H.R, H.aR], [H.L, H.aL]].forEach(([p, a], j) => { if (j && eqT.one) return; const D = EQ.db[j], w = e === 'db' ? 0.62 : 0.5;
         rod(D[0], p.clone().addScaledVector(a, -w), p.clone().addScaledVector(a, w), 0.09);
         if (e === 'db') { rod(D[1], p.clone().addScaledVector(a, -w - 0.55), p.clone().addScaledVector(a, -w + 0.05), 0.42); rod(D[2], p.clone().addScaledVector(a, w - 0.05), p.clone().addScaledVector(a, w + 0.55), 0.42); } });
-      if (eqT.cable) { const P = V3(eqT.cable); [[H.R, P], [H.L, MX(P)]].forEach(([h, a], j) => rod(EQ.cab[j], h, a, 0.035)); }
+      if (e === 'plate' || e === 'goblet') { const c = H.R.clone().add(H.L).multiplyScalar(0.5), d = H.R.clone().sub(H.L).normalize(), fw = bdirW(J0.farm[0], J0.seg.farm).add(bdirW(J0.farm[1], MX(J0.seg.farm))).normalize();
+        // 槓片：兩手扶著兩側，盤面朝手的前後；直立啞鈴：握柄跟前臂差不多方向，頭尾各一塊
+        if (e === 'plate') { const up = new THREE.Vector3().crossVectors(d, fw).normalize(); rod(EQ.pl[0], c.clone().addScaledVector(up, -0.14), c.clone().addScaledVector(up, 0.14), 1.0); }
+        else { const D = EQ.db[0]; rod(D[0], c.clone().addScaledVector(fw, -0.6), c.clone().addScaledVector(fw, 0.6), 0.12); rod(D[1], c.clone().addScaledVector(fw, -1.0), c.clone().addScaledVector(fw, -0.45), 0.55); rod(D[2], c.clone().addScaledVector(fw, 0.45), c.clone().addScaledVector(fw, 1.0), 0.55); } }
+      if (eqT.cable) { const P = V3(eqT.cable); [[H.R, P], [H.L, MX(P)]].forEach(([h, a], j) => (j && eqT.one) || rod(EQ.cab[j], h, a, 0.035)); }
       if (e === 'rails') [[H.R, 0], [H.L, 1]].forEach(([h, j]) => rod(EQ.db[j][0], h.clone().add(new THREE.Vector3(0, -0.05, 2.6)), h.clone().add(new THREE.Vector3(0, -0.05, -3.2)), 0.16));
     }
     // 椅子、槓、地板墊這類固定的東西：模板的 props＝[[種類, 中心 x,y,z, 大小 x,y,z, 繞 x 轉幾度]]（座標＝人物、做到一半那格）
@@ -736,22 +757,23 @@ const FIG3D = (() => {
       if (!T) return false;
       if (!D.M.anims[nm]) {
         const P0 = D.M.poses['站立'] || {}, N = 24, keep = cur.map(q => q.clone());
-        const opsAt = f => { const s = (1 - Math.cos(2 * Math.PI * f / N)) / 2, a = Math.sin(2 * Math.PI * f / N); return T.f(s, a); };
+        const opsAt = f => { const s = (1 - Math.cos(2 * Math.PI * f / N)) / 2, a = Math.sin(2 * Math.PI * f / N); return T.tr ? [...T.f(s, a), ...T.tr(s, a)] : T.f(s, a); };
         const frames = Q => { const out = []; for (let f = 0; f < N; f++) out.push(demoPose(Q, opsAt(f), T.grip ?? 1).map(q => [q.x, q.y, q.z, q.w])); return out; };
         const A = { thin:frames(P0.thin), big:frames(P0.big), period:T.period || FIG_DEMO.period };
         // 上下：模板的 y（坐下、躺下）；anchor:'hands'＝手抓的位置不動（引體向上、雙槓），身體上下
-        const bob = [], box = { mn:[1e9, 1e9, 1e9], mx:[-1e9, -1e9, -1e9] }; let h0 = null;
+        const bob = [], bobz = [], footZ = () => bpt(JR.foot[0], V3(bones[JR.foot[0]].h)).z; let fz0 = null; const box = { mn:[1e9, 1e9, 1e9], mx:[-1e9, -1e9, -1e9] }; let h0 = null;
         for (let f = 0; f < N; f++) {
           A.thin[f].forEach((q, i) => cur[i].set(q[0], q[1], q[2], q[3])); skin(cur);
           let y = (opsAt(f).find(o => o[0] === 'y') || [0, 0])[1];
           if ((T.lock ?? 1) && T.anchor !== 'hands') y = groundOf() - minY();
           if (T.anchor === 'hands') { const H = hands(), hy = (H.R.y + H.L.y) / 2; if (h0 == null) h0 = hy; y -= hy - h0; }
-          bob.push(y);
+          let z = 0; if ((T.lock ?? 1) && T.anchor !== 'hands' && !T.free) { const fz = footZ(); if (fz0 == null) fz0 = fz; z = fz0 - fz; }   // 腳站在原地：蹲下、彎腰時是屁股往後，不是腳往前滑
+          bob.push(y); bobz.push(z);
           const fr = T.frame === 'upper' ? (v => rest[v*3+1] > -0.8) : T.frame === 'lower' ? (v => rest[v*3+1] < 1.2) : null;
-          if (f % 6 === 0) for (let v = 0; v < n; v++) if (!fr || fr(v)) for (let a = 0; a < 3; a++) { const q = out[v*3 + a] + (a === 1 ? y : 0); if (q < box.mn[a]) box.mn[a] = q; if (q > box.mx[a]) box.mx[a] = q; }
+          if (f % 6 === 0) for (let v = 0; v < n; v++) if (!fr || fr(v)) for (let a = 0; a < 3; a++) { const q = out[v*3 + a] + (a === 1 ? y : a === 2 ? z : 0); if (q < box.mn[a]) box.mn[a] = q; if (q > box.mx[a]) box.mx[a] = q; }
         }
         keep.forEach((q, i) => cur[i].copy(q)); skin(cur);
-        A.bob = bob; A.box = box; D.M.anims[nm] = A;
+        A.bob = bob; A.bobz = bobz; A.box = box; D.M.anims[nm] = A;
         FIG_MOTION.footLock[nm] = T.lock ?? 1;
       }
       eqT = T; setProps(T); demoBox = D.M.anims[nm].box;
@@ -792,7 +814,7 @@ const FIG3D = (() => {
       if (!A.qt) { A.qt = A.thin.map(fq => bones.map((_, i) => toQ(fq, i))); A.qb = A.big.map((fq, f) => bones.map((_, i) => bigQ(A.thin[f], fq, i)));
         const tw = FIG_MOTION.twist[name] ?? 1; if (tw !== 1) for (const Fs of [A.qt, A.qb]) calm(Fs, tw); }
       curName = name;
-      anim = null; play = { A, name, t0:performance.now(), from:cur.map(q => q.clone()), y0:baseY };
+      anim = null; play = { A, name, t0:performance.now(), from:cur.map(q => q.clone()), y0:baseY, z0:baseZ };
     }
     const tmpA = new THREE.Quaternion(), tq0 = new THREE.Quaternion(), tq1 = new THREE.Quaternion();
     function animTick(now) {
@@ -806,7 +828,8 @@ const FIG3D = (() => {
       if (tk) { for (const i of spine) { dq.setFromAxisAngle(ax.set(1, 0, 0), tk / spine.length); cur[i].premultiply(dq); }
         for (const i of neck) { dq.setFromAxisAngle(ax.set(1, 0, 0), -tk * 0.5 / neck.length); cur[i].premultiply(dq); } }
       const Y = heightOf(play.name, A); skin(cur); eqUpdate();
-      setY(play.y0 + (Y(ph / n) - play.y0) * e);
+      const zz = A.bobz ? A.bobz[f0] + (A.bobz[f1] - A.bobz[f0]) * k : 0;
+      setY(play.y0 + (Y(ph / n) - play.y0) * e, play.z0 + (zz - play.z0) * e);
       return true;
     }
     // 腳貼地的高度：先算好一輪每一格要抬多少，再抹成平順的曲線（逐格追最低點會一頓一頓地抖）
