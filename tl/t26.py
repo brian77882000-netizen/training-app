@@ -34,6 +34,8 @@ async def go(sc):
         # 改過清單後結束：不會問要不要存回訓練組
         await ev("S.screen='day';S.plan.changed=true;S.plan.asked=false;S.planEnd=true;render()"); ok(await n('[data-a=planEndSave]')==0 and await n('[data-a=planEndNo]')==1,'結束時只問要不要另存'); await ev("S.planEnd=false;render()")
         # 星期
+        ok(await ev("packList('run',2).map(x=>x.id+x.day).join()")=='r0二,r3四,r2六,r1日','第 3 週起週四多一次輕鬆跑'); ok(await ev("packList('run',6)[0].items[0].note.includes('5:13')&&packList('run',4)[0].sub.includes('24:00')"),'5K 測驗、目標配速看得到門檻')
+        ok(await ev("訓練組.run.map(r=>Math.round(r.reduce((a,x)=>a+(x?x[1]:0),0))).slice(0,10).join()")=='16,19,25,27,27,14,30,33,35,24','每週跑量跟菜單一樣')
         ok(await ev("[0,10].map(w=>packList('run',w).map(x=>x.id+x.day).join())")==['r0二,r2六,r1日','r0二,r1六,r2日'],'長跑週六、輕鬆跑週日；比賽週比賽在週日'); ok(await ev("packList('lift',1).map(x=>x.day).join('')")=='一二三四','重訓一二三四')
         # 每週調整
         q=lambda i,k:ev(f"(L=>L&&L.map(x=>x.sets??x.reps))(packLift(訓練組.lift[{i}],{k-1}))")
