@@ -59,7 +59,7 @@ async def go(sc):
         await pg.clock.set_system_time(datetime.datetime(2026,12,16,17,40))
         await pg.click('text=結束訓練');await pg.wait_for_timeout(1200);await sh('4sum')
         await pg.click('[data-a=endDone]');await pg.wait_for_timeout(300)
-        g=await ev("JSON.stringify(daySess(today()).map(g=>[g.n,g.start,g.end]))"); ok(g=='[[1,"07:00","07:40"],[2,"16:50","17:40"]]','結束訓練只結第二場 '+g)
+        g=await ev("JSON.stringify(daySess(today()).map(g=>[g.n,g.start,g.end]))"); ok(g=='[[1,"07:00","07:40"],[2,"16:50","17:07"]]','隔很久才按結束：只動第二場，照自動結算的時間（最後一組＋2 分） '+g)
         # 舊資料：一天只有一列、早上跑步下午重訓 → 自動分兩場
         await ev("S.sessions=S.sessions.filter(x=>x.date!==today());S.sessions.push({date:today(),start:'17:00',end:'17:40',note:''})")
         g=await ev("JSON.stringify(daySess(today()).map(g=>[g.n,g.start,g.end]))"); ok(g=='[[1,"07:02","07:32"],[2,"17:05",""]]','舊資料也分得開（跑步從跑完往回推 30 分） '+g)

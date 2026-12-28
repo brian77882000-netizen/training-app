@@ -5,17 +5,20 @@ function repsOf(name) {
   return [s[0], s[1] || s[0]];
 }
 const daysBetween = (a, b) => Math.round((new Date(b + 'T00:00:00') - new Date(a + 'T00:00:00')) / 864e5);
+// 「輔助」記的是機器幫你扛的重量，越輕越厲害：比較時換算成自己出的力（體重−輔助）
+const 是輔助 = l => l.alg === '輔助';
+function 出力(l) { if (!是輔助(l)) return l.w || 0; const b = S.body.filter(x => x.weight != null).pop(); return Math.max(1, (b ? b.weight : 70) - (l.w || 0)); }
 // 一個動作（同器材同算法）一天的表現
 function perfOf(date, L) {
   const ok = L.filter(l => l.q !== '借力' && !(l.note || '').includes('不列入'));
-  const bw = L[0].alg === '自體重';
+  const bw = L[0].alg === '自體重', asst = 是輔助(L[0]);
   let top = null;
   ok.forEach(l => {
-    const sc = bw ? l.r + (l.rir || 0) : (l.w || 0) * (1 + (l.r + (l.rir || 0)) / 30);
+    const sc = bw ? l.r + (l.rir || 0) : 出力(l) * (1 + (l.r + (l.rir || 0)) / 30);
     if (!top || sc > top.sc || (sc === top.sc && (l.w || 0) > (top.w || 0))) top = { w:l.w, r:l.r, rir:l.rir, sc };
   });
   const rs = L.map(l => l.rest).filter(x => x != null && x >= 20 && x <= 600);
-  return { date, L, ok, bw, top, hardN:L.filter(l => l.hard === '是' || l.hard === '可能').length,
+  return { date, L, ok, bw, asst, top, hardN:L.filter(l => l.hard === '是' || l.hard === '可能').length,
     rest:rs.length >= 2 ? rs.reduce((a, b) => a + b, 0) / rs.length : null, deep:L.some(l => l.q === '更深更慢'), cheat:L.some(l => l.q === '借力') };
 }
 let _sessCache = null;
@@ -38,20 +41,20 @@ function gains(cur, prior) {
     const best = Math.max(...allOk.map(l => l.r));
     if (cur.top.r > best) g.push(['次數', `最多 ${cur.top.r} 下（之前 ${best}）`]);
   } else {
-    const maxW = Math.max(...allOk.map(l => l.w || 0));
+    const ws = allOk.map(l => l.w || 0), A = cur.asst ? '輔助 ' : '';
     const sameW = allOk.filter(l => l.w === cur.top.w);
     const curR = Math.max(...cur.ok.filter(l => l.w === cur.top.w).map(l => l.r));
-    if (cur.top.w > maxW) g.push(['重量', `${fmtW(cur.top.w)}kg 第一次做到 ${curR} 下`]);
-    else if (sameW.length && curR > Math.max(...sameW.map(l => l.r))) g.push(['次數', `${fmtW(cur.top.w)}kg 做到 ${curR} 下（之前 ${Math.max(...sameW.map(l => l.r))}）`]);
+    if (cur.asst ? cur.top.w < Math.min(...ws) : cur.top.w > Math.max(...ws)) g.push(['重量', cur.asst ? `輔助減到 ${fmtW(cur.top.w)}kg，做到 ${curR} 下` : `${fmtW(cur.top.w)}kg 第一次做到 ${curR} 下`]);
+    else if (sameW.length && curR > Math.max(...sameW.map(l => l.r))) g.push(['次數', `${A}${fmtW(cur.top.w)}kg 做到 ${curR} 下（之前 ${Math.max(...sameW.map(l => l.r))}）`]);
     else {
       const wr = sameW.filter(l => l.r === cur.top.r && l.rir != null);
-      if (cur.top.rir != null && wr.length) { const m = Math.max(...wr.map(l => l.rir)); if (cur.top.rir > m) g.push(['還能做', `${fmtW(cur.top.w)}kg×${cur.top.r} 更輕鬆（還能做 ${cur.top.rir}，之前 ${m}）`]); }
+      if (cur.top.rir != null && wr.length) { const m = Math.max(...wr.map(l => l.rir)); if (cur.top.rir > m) g.push(['還能做', `${A}${fmtW(cur.top.w)}kg×${cur.top.r} 更輕鬆（還能做 ${cur.top.rir}，之前 ${m}）`]); }
     }
   }
   if (P && P.top) {
     if (cur.hardN > P.hardN && cur.top.sc >= P.top.sc * 0.97) g.push(['組數', `硬組 ${cur.hardN} 組（上次 ${P.hardN}）`]);
     if (cur.rest != null && P.rest != null && cur.rest <= P.rest * 0.85 && cur.top.sc >= P.top.sc * 0.98) g.push(['休息', `平均休息 ${fmtS(Math.round(cur.rest))}（上次 ${fmtS(Math.round(P.rest))}），表現沒掉`]);
-    if (cur.deep && !cur.bw && P.top.w != null && cur.top.w >= P.top.w) g.push(['品質', '同重量做得更深更慢']);
+    if (cur.deep && !cur.bw && P.top.w != null && (cur.asst ? cur.top.w <= P.top.w : cur.top.w >= P.top.w)) g.push(['品質', '同重量做得更深更慢']);
   }
   return g;
 }
@@ -74,6 +77,11 @@ function ladderOf(k, name) {
   if (last.bw) return { n:2, d:`上次最多 ${last.top.r} 下，這次目標 ${last.top.r + 1} 下` };
   const maxR = Math.max(...last.ok.filter(l => l.w === last.top.w).map(l => l.r));
   if (last.cheat && last.ok.length < last.L.length / 2) return { n:1, d:'上次有一半以上是借力的組，先用同重量把動作做完整' };
+  if (last.asst) {
+    const w = last.top.w || 0, nw = Math.max(0, w - stepOf(e.eq, name));
+    if (maxR >= hi && (last.top.rir == null || last.top.rir >= tl)) return { n:3, d:`輔助 ${fmtW(w)}kg 已做到 ${maxR} 下，這次${nw ? `輔助減到 ${fmtW(nw)}kg` : '試試不用輔助'}，次數從 ${lo} 下開始` };
+    return { n:2, d:`輔助同 ${fmtW(w)}kg，目標 ${Math.min(hi, maxR + 1)} 下（做到 ${hi} 下就減輔助）` };
+  }
   if (maxR >= hi && (last.top.rir == null || last.top.rir >= tl)) return { n:3, d:`${fmtW(last.top.w)}kg 已做到 ${maxR} 下，這次試 ${fmtW(last.top.w + stepOf(e.eq, name))}kg，次數從 ${lo} 下開始` };
   return { n:2, d:`同 ${fmtW(last.top.w)}kg，目標 ${Math.min(hi, maxR + 1)} 下（做到 ${hi} 下就加重）` };
 }

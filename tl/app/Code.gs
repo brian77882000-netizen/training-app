@@ -263,11 +263,13 @@ function api_saveBody(obj) {
   if (typeof obj === 'string') obj = JSON.parse(obj);
   return 加鎖_(() => {
     const sh = SpreadsheetApp.getActive().getSheetByName(分頁.身體);
+    const v = k => obj[k] == null || obj[k] === '' ? '' : Number(obj[k]);
+    const row = [obj.date, obj.time || '', obj.how || 'InBody', v('weight'), v('smm'), v('fat'), v('pbf'), v('ffm'), v('vf'),
+      v('la'), v('ra'), v('trunk'), v('ll'), v('rl'), obj.note || ''];
+    if (剛存過_(sh, row)) return JSON.stringify({ ok: true });
     const r = sh.getLastRow() + 1;
     sh.getRange(r, 1, 1, 2).setNumberFormat('@');
-    const v = k => obj[k] == null || obj[k] === '' ? '' : Number(obj[k]);
-    sh.getRange(r, 1, 1, 15).setValues([[obj.date, obj.time || '', obj.how || 'InBody', v('weight'), v('smm'), v('fat'), v('pbf'), v('ffm'), v('vf'),
-      v('la'), v('ra'), v('trunk'), v('ll'), v('rl'), obj.note || '']]);
+    sh.getRange(r, 1, 1, 15).setValues([row]);
     return JSON.stringify({ ok: true });
   });
 }
@@ -276,14 +278,23 @@ function api_saveTest(obj) {
   if (typeof obj === 'string') obj = JSON.parse(obj);
   return 加鎖_(() => {
     const sh = SpreadsheetApp.getActive().getSheetByName(分頁.驗證);
+    const row = [obj.name, obj.start, obj.end, obj.change || '', obj.metric || '', obj.note || ''];
+    if (剛存過_(sh, row)) return JSON.stringify({ ok: true });
     const r = sh.getLastRow() + 1;
     sh.getRange(r, 2, 1, 2).setNumberFormat('@');
-    sh.getRange(r, 1, 1, 6).setValues([[obj.name, obj.start, obj.end, obj.change || '', obj.metric || '', obj.note || '']]);
+    sh.getRange(r, 1, 1, 6).setValues([row]);
     return JSON.stringify({ ok: true });
   });
 }
 
 // ───────── 內部工具 ─────────
+
+/** 網路斷在回應的時候手機會再送一次：最後 5 列裡已經有一模一樣的，就不要再加。 */
+function 剛存過_(sh, row) {
+  const last = sh.getLastRow(), n = Math.min(5, last - 1); if (n < 1) return false;
+  const 字 = r => JSON.stringify(r.map(x => String(x == null ? '' : x)));
+  return sh.getRange(last - n + 1, 1, n, row.length).getValues().some(r => 字(r) === 字(row));
+}
 
 function 推估極限_(w, r, rir, eq, alg) {
   w = Number(w); r = Number(r);
