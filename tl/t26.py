@@ -33,6 +33,8 @@ async def go(sc):
         await pg.click('[data-a=planOpen][data-v="0"]'); await w(300); ok(await ev("S.cur.ex===訓練組.lift[0].items[0].ex"),'點動作可以記組')
         # 改過清單後結束：不會問要不要存回訓練組
         await ev("S.screen='day';S.plan.changed=true;S.plan.asked=false;S.planEnd=true;render()"); ok(await n('[data-a=planEndSave]')==0 and await n('[data-a=planEndNo]')==1,'結束時只問要不要另存'); await ev("S.planEnd=false;render()")
+        # 星期
+        ok(await ev("[0,10].map(w=>packList('run',w).map(x=>x.id+x.day).join())")==['r0二,r2六,r1日','r0二,r1六,r2日'],'長跑週六、輕鬆跑週日；比賽週比賽在週日'); ok(await ev("packList('lift',1).map(x=>x.day).join('')")=='一二三四','重訓一二三四')
         # 每週調整
         q=lambda i,k:ev(f"(L=>L&&L.map(x=>x.sets??x.reps))(packLift(訓練組.lift[{i}],{k-1}))")
         ok([await q(0,k) for k in (2,6,10,11)]==[[4,3,4,3,4,4],[2,2,2,2,2,2],[3,2,3,2,3,3],[2,2,2,2,2,2]],'A 各週組數'); ok(await q(1,6)==['10',1,2,2,2,2],'B 減量週')
