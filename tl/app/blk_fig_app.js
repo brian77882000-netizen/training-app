@@ -155,13 +155,13 @@ const F3 = (() => {
     c.position.set(view.tx + Math.sin(yaw) * Math.cos(pitch) * d, view.ty + Math.sin(pitch) * d, view.tz + Math.cos(yaw) * Math.cos(pitch) * d);
     c.lookAt(view.tx, view.ty, view.tz);
   }
-  let lastT = 0, cost = 5;   // cost＝畫一格示範平均要幾毫秒
+  let lastT = 0, cost = 5, slow = false;   // cost＝畫一格示範平均要幾毫秒
   function loop(now) {
     requestAnimationFrame(loop);
     if (!st || !st.canvas.isConnected || document.hidden) return;
     // 走路、跑步每秒 30 格；動作示範每秒 60 格（手機算不過來就自動退回 30）；手指拖動時照樣每格都畫
     const isDemo = mode === 'focus' && focus && focus.demo;
-    if (!need && now - lastT < (isDemo && cost < 11 ? 12 : 31)) return;
+    if (!need && now - lastT < (isDemo && !slow ? 12 : 31)) return;
     lastT = now; const c0 = performance.now();
     if (st.F.tick(now)) need = true;
     if (mode === 'focus' && focus && focus.demo && FIG3D.DEMO.times && now - focus.t0 > FIG3D.DEMO.times * ((st.F.demoT && st.F.demoT.period) || FIG3D.DEMO.tempo.reduce((a, b) => a + b, 0)) * 1000 + 400) demoFold(focus.name);
@@ -170,7 +170,7 @@ const F3 = (() => {
       const g = pulse.g0.slice(); if (k < 1) g[pulse.i] += k < 0.45 ? 0.34 * Math.sin(Math.PI * k / 0.45) : 0.2 * Math.sin(Math.PI * (k - 0.45) / 0.55);
       st.F.U.grow.value = g; if (k >= 1) pulse = null; need = true;
     }
-    if (need) { need = false; place(); st.r.render(st.scene, st.cam); if (isDemo) cost += (Math.min(40, performance.now() - c0) - cost) * 0.05; }
+    if (need) { need = false; place(); st.r.render(st.scene, st.cam); if (isDemo) cost += (Math.min(40, performance.now() - c0) - cost) * 0.05; if (cost > 13) slow = true; else if (cost < 9) slow = false; }
   }
   // 把資料（成長等級、近 4 週硬組）套到人物
   function applyData(force) {

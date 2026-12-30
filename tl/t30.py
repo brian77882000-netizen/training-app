@@ -28,6 +28,10 @@ async def bb(b):
 async def c(b):
     pg=await page(b); await pg.evaluate(OPEN+SAVE+"restStop();S.cur.w=30;S.cur.r=8;render()"); await pg.click('[data-a=editSet]'); m=await pg.evaluate("[S.cur.w,S.cur.r]"); await pg.click('[data-a=cancelEdit]'); r=await pg.evaluate("[S.cur.w,S.cur.r]"); ok(m==[20,10] and r==[30,8],'C 取消修改：下一組的數字還在',(m,r))
     await pg.click('[data-a=editSet]'); await pg.evaluate("S.cur.r=11;save()"); r=await pg.evaluate("[S.cur.w,S.cur.r,S.logs.slice(-1)[0].r]"); ok(r==[30,8,11],'C 改完舊組：下一組的數字還在',r)
+    # v6.31：改的是剛記的那組 → 下一組跟著用改好的數字
+    pg=await page(b); await pg.evaluate(OPEN+"S.cur.w=2;"+SAVE+"restStop()"); await pg.click('[data-a=editSet]'); await pg.evaluate("S.cur.w=20;S.cur.r=8;S.cur.side='單手';save()"); r=await pg.evaluate("[S.cur.w,S.cur.r,S.cur.side,S.logs.slice(-1)[0].w]"); ok(r==[20,8,'單手',20],'C 改正剛記的那組：下一組用改好的數字',r)
+    await pg.evaluate("S.cur.w=22;S.cur.r=8;"+SAVE+"restStop()"); await pg.click('[data-a=editSet] >> nth=0'); await pg.evaluate("S.cur.w=18;save()"); r=await pg.evaluate("[S.cur.w,S.cur.r]"); ok(r==[22,8],'C 改更早的組：下一組不受影響',r)
+    pg=await page(b); await pg.evaluate(OPEN+SAVE+"S.tView='small';render()"); await pg.click('[data-a=editSet]'); await pg.evaluate("S.cur.w=99;render();backToTimer();render()"); t=await pg.inner_text('#toast'); r=await pg.evaluate("[S.edit,S.cur.w]"); ok('沒按確定' in t and r==[None,20],'A 改到一半切出去：回來有提示',(t,r))
 @sc
 async def d(b):
     pg=await page(b); await pg.evaluate(OPEN+"S.pickSS=true;openEx('啞鈴側平舉');ssSwitch(0);S.cur.w=20;S.cur.r=10;"+SAVE+"S.cur.w=8;S.cur.r=12;"+SAVE); await pg.wait_for_timeout(1500)
@@ -55,19 +59,23 @@ async def i(b):
 async def j(b):
     pg=await page(b); await pg.set_viewport_size({'width':375,'height':800}); await pg.evaluate("ls.set('tl_fs',1.3);applyFont();S.settings['模組_驗證']='是';S._bodyForm=true;S._testForm=true;S.screen='ana';render();document.querySelectorAll('details').forEach(d=>d.open=true)")
     r=await pg.evaluate("[document.documentElement.scrollWidth-innerWidth,...[...document.querySelectorAll('.frm input')].map(e=>e.getBoundingClientRect().right-innerWidth)]"); ok(len(r)>8 and max(r)<=0,'J 特大字：量測表單沒有超出畫面',r)
-DEMO="""(async()=>{await new Promise(r=>{const t=setInterval(()=>{if(F3.F){clearInterval(t);r()}},100)});const F=F3.F,B=D0.M.bones,T=FIG3D.DEMO.T,V=a=>new THREE.Vector3(...a),out={n:0,kink:[],flip:[],jump:[],bad:[]};
+DEMO="""(async()=>{await new Promise(r=>{const t=setInterval(()=>{if(F3.F){clearInterval(t);r()}},100)});const F=F3.F,B=D0.M.bones,T=FIG3D.DEMO.T,V=a=>new THREE.Vector3(...a),out={n:0,kink:[],flip:[],jump:[],bad:[],slide:[],head:[]};
+ const ms=F.group.children[0].geometry.attributes.position,HV=[];F.snap('站立');for(let v=0;v<ms.count;v++)if(ms.getY(v)>6.6)HV.push(v);
  const near=(x,y,z)=>{let k=-1,d=1e9;B.forEach((b,i)=>{const e=(b.h[0]-x)**2+(b.h[1]-y)**2+(z==null?0:(b.h[2]-z)**2);if(b.g===1&&e<d){d=e;k=i}});return k};
  const ua=near(2.28,4.2),sh=B[ua].p,el=near(3.33,2.87),ha=near(4.58,1.69,1.84),s1=V(B[ua].h).sub(V(B[sh].h)).normalize(),s2=V(B[el].h).sub(V(B[ua].h)).normalize();
  for(const k in T){out.n++;F.demo(k,0);const A=D0.M.anims['示範:'+k];let m=0,fl=0;const H=A.thin.map(q=>{const G=[],g=i=>{if(G[i])return G[i];const Q=new THREE.Quaternion(...q[i]);return G[i]=B[i].p>=0?Q.multiply(g(B[i].p)):Q};
    m=Math.max(m,s1.clone().applyQuaternion(g(sh)).angleTo(s2.clone().applyQuaternion(g(ua)))*57.3);return g(ha).clone()});
   H.forEach((q,i)=>{fl=Math.max(fl,q.angleTo(H[(i+1)%H.length])*57.3)});if(m>30)out.kink.push([k,Math.round(m)]);if(fl>45)out.flip.push([k,Math.round(fl)]);
-  const z=A.bobz,d=z.map((x,i)=>Math.abs(z[(i+1)%z.length]-x)),mx=d.slice(1,-1).reduce((a,b)=>Math.max(a,b),0);if(d[0]>mx+.15)out.jump.push([k,+d[0].toFixed(2)]);if(A.thin.flat(2).some(x=>!isFinite(x)))out.bad.push(k)}
+  const z=A.bobz,d=z.map((x,i)=>Math.abs(z[(i+1)%z.length]-x)),mx=d.slice(1,-1).reduce((a,b)=>Math.max(a,b),0);if(d[0]>mx+.15)out.jump.push([k,+d[0].toFixed(2)]);
+  if(T[k].eq==='bar'&&T[k].gw){const L=[];let hd=9;for(let i=0;i<24;i+=2){F.demo(k,i/24);F.tick(performance.now()+9000);const h=F.hands(),c=new THREE.Vector3(),d=h.R.clone().sub(h.L);L.push(d.length());d.normalize();HV.forEach(v=>c.add(new THREE.Vector3(ms.getX(v),ms.getY(v),ms.getZ(v))));c.divideScalar(HV.length);const w=c.sub(h.L);hd=Math.min(hd,w.addScaledVector(d,-w.dot(d)).length())}
+   if(Math.max(...L)-Math.min(...L)>.4)out.slide.push(k);if(hd<1.5)out.head.push([k,+hd.toFixed(2)])}
+  if(A.thin.flat(2).some(x=>!isFinite(x)))out.bad.push(k)}
  return out})()"""
 @sc
 async def demos(b):
     c=await b.new_context(viewport={'width':390,'height':844},color_scheme=SC); pg=await c.new_page(); er=[]; pg.on('pageerror',lambda e:er.append(str(e)[:200])); await pg.goto(T); await pg.wait_for_function("S.loaded&&window.THREE")
     await pg.evaluate("(()=>{const o=FIG3D.load;window._l=o})()"); await pg.evaluate("(async()=>{window.D0=null;await new Promise(r=>{const t=setInterval(()=>{if(F3.F){clearInterval(t);r()}},100)});window.D0=F3.data})()")
-    r=await pg.evaluate(DEMO); ok(r['n']==90 and not r['bad'],'示範 90 個都算得出來',r); ok(not r['kink'],'肩膀：手臂從肩關節轉，上臂中間沒有折',r['kink']); ok(not r['flip'],'手掌沒有突然翻面',r['flip']); ok(not r['jump'],'一開 App 看示範：每一下的開頭不會跳一下',r['jump']); ok(not er,'沒有程式錯誤',er)
+    r=await pg.evaluate(DEMO); ok(r['n']==90 and not r['bad'],'示範 90 個都算得出來',r); ok(not r['kink'],'肩膀：手臂從肩關節轉，上臂中間沒有折',r['kink']); ok(not r['flip'],'手掌沒有突然翻面',r['flip']); ok(not r['jump'],'一開 App 看示範：每一下的開頭不會跳一下',r['jump']); ok(not r['slide'],'握槓的手沒有在槓上滑',r['slide']); ok(not r['head'],'槓沒有穿過頭',r['head']); ok(not er,'沒有程式錯誤',er)
 async def main():
     sem=asyncio.Semaphore(4); pick=sys.argv[2:]
     async with async_playwright() as p:
