@@ -35,6 +35,8 @@ async def go(sc):
         y=await ev("document.getElementById('pg_腿').getBoundingClientRect().top"); ok(0<=y<150,'點「腿」跳到腿 '+str(y))
         await sh('3pick')
         # 分析：小折線
+        # 測試資料停在 11/30：把紀錄整批往後移到最近，折線才有東西可看
+        await ev("(()=>{const m=S.logs.reduce((a,l)=>l.date>a?l.date:a,''),k=daysBetween(m,today());if(k>0)S.logs.forEach(l=>l.date=addDays(l.date,k));flags()})()")
         await ev("S.screen='ana';render()"); await pg.wait_for_timeout(500)
         ok(await pg.locator('svg.spark polyline').count()>=1,'動作趨勢有小折線 '+str(await pg.locator('svg.spark polyline').count()))
         el=pg.locator('svg.spark polyline').first; await el.scroll_into_view_if_needed(); await sh('4spark')

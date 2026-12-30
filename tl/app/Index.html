@@ -45,14 +45,14 @@ nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px
 nav button{flex:1;background:none;border:none;font-size:calc(12px * var(--fs));color:var(--tx2);padding:4px 0}
 nav button.on{color:var(--tx);font-weight:600}
 nav i{display:block;font-style:normal;font-size:calc(22px * var(--fs));line-height:1;margin-bottom:2px}nav i svg{display:inline-block;vertical-align:top}
-input.txt,select.txt{width:100%;font:inherit;padding:9px 10px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx)}
+input.txt,select.txt{width:100%;min-width:0;max-width:100%;font:inherit;padding:9px 10px;border:1px solid var(--bd);border-radius:10px;background:var(--card);color:var(--tx)}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center}
 .cal .d{padding:5px 0;border-radius:8px;font-size:calc(13px * var(--fs));min-height:42px}
 .cal .d.sel{background:var(--accbg);color:var(--acc)}.cal .d.today{font-weight:700}
 .dots{display:flex;gap:2px;justify-content:center;margin-top:3px}.dots span{width:6px;height:6px;border-radius:50%}
 .bar{height:10px;border-radius:5px;background:var(--chip);position:relative;overflow:hidden}
 .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .stat{background:var(--chip);border-radius:10px;padding:8px 10px}.stat b{font-size:calc(18px * var(--fs));display:block}
 .pend{font-size:calc(12px * var(--fs));color:var(--warn)}
 .sec{margin:12px 0 6px;font-size:calc(13px * var(--fs));color:var(--tx2)}
@@ -132,7 +132,7 @@ details summary{cursor:pointer;list-style:none;text-align:center}details summary
 .prow{position:relative;transition:transform .15s}.prow.dragging{z-index:5;transition:none;box-shadow:0 4px 14px rgba(0,0,0,.18);background:var(--card)}.prow.done .it>*{opacity:.5}.drag{touch-action:none;cursor:grab;padding:4px 10px 4px 0;color:var(--tx3);font-size:calc(18px * var(--fs));user-select:none;-webkit-user-select:none}
 .prog{font-variant-numeric:tabular-nums}.ssb{display:inline-block;margin-right:4px;color:var(--acc)}.chip.sm2{padding:3px 10px;min-width:34px}.rec{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:6px;padding:6px 8px;border-radius:8px;background:var(--warnbg)}.rec .sub{color:var(--warn)}
 .planbar{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--accbg);font-size:calc(13px * var(--fs))}
-.frm{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}.frm label{font-size:calc(12px * var(--fs));color:var(--tx2)}.frm input{width:100%;font:inherit;padding:7px 8px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx)}
+.frm{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:6px;margin-top:8px}.frm label{font-size:calc(12px * var(--fs));color:var(--tx2)}.frm input{width:100%;min-width:0;font:inherit;padding:7px 8px;border:1px solid var(--bd);border-radius:8px;background:var(--card);color:var(--tx)}
 
 .lvov{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 45%,rgba(120,80,0,.55),rgba(0,0,0,.86) 60%);animation:lvfade .25s ease-out;overflow:hidden}
 .lvov.out{animation:lvout .35s ease-in forwards}
@@ -192,7 +192,13 @@ const CFG = (() => {
   return c && c.api && c.key ? c : null;
 })();
 const API = {
+  // 網路卡住完全沒回應時，等太久就當作失敗（資料還在手機，下次再送；同一筆重送不會變兩筆）
+  wait:{ api_init:60000, api_model:180000 }, waitDef:30000,
   call(fn, ...args) {
+    let tm; const lim = new Promise((_, no) => { tm = setTimeout(() => no(new Error('等太久沒有回應')), API.wait[fn] || API.waitDef); });
+    return Promise.race([API.send(fn, args), lim]).finally(() => clearTimeout(tm));
+  },
+  send(fn, args) {
     return new Promise((ok, fail) => {
       if (window.MOCK) return window.MOCK(fn, args).then(ok, fail);
       if (window.__PWA) {
@@ -266,7 +272,7 @@ const MD = (() => {
 
 /* ───── 基本資料 ───── */
 const 部位 = ['胸','背','前三角','側三角','後三角','二頭','三頭','前臂','腹','股四頭','腿後','臀','小腿'];
-const 版本 = '6.29（12/28 訓練組：跑步配速加快、第 3 週起週四多一次輕鬆跑）';
+const 版本 = '6.30（12/30 動作示範：手臂從真正的肩關節轉、動作順暢；修 10 個 bug）';
 const 分類 = ['胸','背','肩','手臂','腿','核心','有氧'];
 const 分類色 = {'胸':'#D85A30','背':'#7F77DD','肩':'#BA7517','手臂':'#D4537E','腿':'#1D9E75','核心':'#888780','有氧':'#378ADD'};
 const 器材表 = {'插片機械':['整台','單邊'],'槓片機械':['單邊','兩邊合計'],'槓鈴':['含槓','不含槓'],'史密斯':['不含槓','含槓'],'啞鈴':['每顆','兩顆合計'],'繩索':['整台','單邊'],'自體重':['自體重','加重','輔助']};
@@ -441,6 +447,7 @@ function restoreTimer() {
 // 從別的 App 切回來：還在休息就直接打開大計時器
 function backToTimer() {
   if (!S.timer || !S.cur || DAY() !== today() || ['settings','custom','tpls','tplEdit'].includes(S.screen) || typing()) return;
+  editOff(); S.delArm = null;   // 修改舊組到一半：回來是要做下一組，不能還停在「修改」，不然會蓋掉舊的那組
   S.kp = null; S.rirAsk = false; S.changing = false; S.pickFor = null; S.screen = 'set'; S.tView = 'big'; S.fbT = 0;
 }
 window.addEventListener('pagehide', () => saveTimer());
@@ -801,7 +808,7 @@ const F3 = (() => {
       r.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));   // 1.5 倍解析度：看起來差不多，iPhone 比較不熱、不耗電
       const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(22, 1, 1, 200);
       const F = FIG3D.build(D, THREE); scene.add(F.group);
-      st = { r, scene, cam, F, canvas, box:F.bbox(PARTS, 0) };
+      st = { D, r, scene, cam, F, canvas, box:F.bbox(PARTS, 0) };
       theme(); bind(canvas); dataKey = ''; LP.step('build'); mount(); requestAnimationFrame(loop);
     }).catch(e => { failed = true; loading = null; LP.finish(); console.error(e); mount(); });
   }
@@ -867,20 +874,22 @@ const F3 = (() => {
     c.position.set(view.tx + Math.sin(yaw) * Math.cos(pitch) * d, view.ty + Math.sin(pitch) * d, view.tz + Math.cos(yaw) * Math.cos(pitch) * d);
     c.lookAt(view.tx, view.ty, view.tz);
   }
-  let lastT = 0;
+  let lastT = 0, cost = 5;   // cost＝畫一格示範平均要幾毫秒
   function loop(now) {
     requestAnimationFrame(loop);
     if (!st || !st.canvas.isConnected || document.hidden) return;
-    if (!need && now - lastT < 31) return;   // 動畫（走路、跑步、動作示範）每秒 30 格；手指拖動時照樣每格都畫
-    lastT = now;
+    // 走路、跑步每秒 30 格；動作示範每秒 60 格（手機算不過來就自動退回 30）；手指拖動時照樣每格都畫
+    const isDemo = mode === 'focus' && focus && focus.demo;
+    if (!need && now - lastT < (isDemo && cost < 11 ? 12 : 31)) return;
+    lastT = now; const c0 = performance.now();
     if (st.F.tick(now)) need = true;
-    if (mode === 'focus' && focus && focus.demo && FIG3D.DEMO.times && now - focus.t0 > FIG3D.DEMO.times * ((st.F.demoT && st.F.demoT.period) || FIG3D.DEMO.period) * 1000 + 400) demoFold(focus.name);
+    if (mode === 'focus' && focus && focus.demo && FIG3D.DEMO.times && now - focus.t0 > FIG3D.DEMO.times * ((st.F.demoT && st.F.demoT.period) || FIG3D.DEMO.tempo.reduce((a, b) => a + b, 0)) * 1000 + 400) demoFold(focus.name);
     if (pulse) {                                   // 存完一組：練到的肌肉鼓一下
       const k = (now - pulse.t0) / 1100;   // 鼓兩下：先大後小（像心跳／充血）
       const g = pulse.g0.slice(); if (k < 1) g[pulse.i] += k < 0.45 ? 0.34 * Math.sin(Math.PI * k / 0.45) : 0.2 * Math.sin(Math.PI * (k - 0.45) / 0.55);
       st.F.U.grow.value = g; if (k >= 1) pulse = null; need = true;
     }
-    if (need) { need = false; place(); st.r.render(st.scene, st.cam); }
+    if (need) { need = false; place(); st.r.render(st.scene, st.cam); if (isDemo) cost += (Math.min(40, performance.now() - c0) - cost) * 0.05; }
   }
   // 把資料（成長等級、近 4 週硬組）套到人物
   function applyData(force) {
@@ -992,7 +1001,7 @@ const F3 = (() => {
   function demoFold(name) { demoMini[name] = true; if (st) st.F.snap('站立'); focus = null; mode = 'mini'; document.querySelectorAll('.f3slot').forEach(sl => { if (sl.dataset.ex === name) { sl.classList.add('mini'); sl.innerHTML = `<button class="f3open" data-a="demoOpen" data-v="${esc(name)}">▶ 看動作示範</button>`; } }); }
   function demoUnfold(name) { delete demoMini[name]; focus = null; mode = 'mini'; }
   function setMotion(m) { motion = m; if (st && mode === 'body') st.F.setPose(m); }
-  return { mount, setMotion, applyData, cheer, theme, demoKind, showDemo, demoFold, demoUnfold, demoMini, look:(tx, ty, tz, d, yw, pt) => { view = { tx, ty, tz, d }; yaw = yw; pitch = pt; va = null; need = true; }, get F() { return st && st.F; }, preload: ensure, get motion() { return motion; }, get failed() { return failed; } };
+  return { mount, setMotion, applyData, cheer, theme, demoKind, showDemo, demoFold, demoUnfold, demoMini, look:(tx, ty, tz, d, yw, pt) => { view = { tx, ty, tz, d }; yaw = yw; pitch = pt; va = null; need = true; }, get F() { return st && st.F; }, get data() { return st && st.D; }, preload: ensure, get motion() { return motion; }, get failed() { return failed; } };
 })();
 
 function figCard() {
@@ -1070,9 +1079,16 @@ const FIG_MOTION = {
 //     ['rot','chest',…]       胸椎（肩膀那一段）單獨前彎／挺胸
 //   tr：軀幹跟著動（v6.27）——TR(髖前傾 開始→最滿, 胸椎 開始→最滿)，正＝往前彎、負＝挺胸往後；脖子自動補回來看前面。手用 bdir 的會跟著胸口走
 //   其他欄：cam [繞身體轉幾弧度（0 正面、1.57 右側、3.14 背面）, 俯角]、zoom 放大、at 鏡頭上下、frame 'upper'／'lower' 只框上／下半身、
-//   eq 器材（bar 槓鈴、db 啞鈴、handle 握把、rails 雙槓、plate 槓片（兩手中間一片）、goblet 直立的一顆啞鈴）、one 只有右手拿、noPlates、barLen、cable 繩索另一端 [x,y,z]、props 椅子等 [['box', 中心, 大小, 繞 x 度]]、
+//   eq 器材（bar 槓鈴、db 啞鈴、handle 握把、rails 雙槓、plate 槓片（兩手中間一片）、goblet 直立的一顆啞鈴）、one 只有右手拿、noPlates、barLen、cable 繩索另一端 [x,y,z]、dn 先放下再出力（深蹲、硬舉、伏地挺身這類 s 從站直開始的）、props 椅子等 [['box', 中心, 大小, 繞 x 度]]、
 //   lock 腳踩地（預設 1；躺、坐、吊的設 0）、anchor:'hands' 手不動身體動（引體向上、雙槓）、grip 握拳（預設 1）
-const DV = (a, b, s) => a.map((x, i) => x + (b[i] - x) * s);   // 兩個方向之間內插
+// 兩個方向之間內插：照角度等速轉（直接拉直線的話，轉超過 90 度的動作中間會突然變快）；長度、單一數字照比例
+const DV = (a, b, s) => {
+  const lin = a.map((x, i) => x + (b[i] - x) * s); if (a.length !== 3) return lin;
+  const la = Math.hypot(...a), lb = Math.hypot(...b), t = Math.acos(Math.max(-1, Math.min(1, (a[0]*b[0] + a[1]*b[1] + a[2]*b[2]) / (la * lb || 1))));
+  if (t < 0.02 || t > 3.09) return lin;
+  const L = la + (lb - la) * s, u = Math.sin((1 - s) * t) / Math.sin(t) / la, v = Math.sin(s * t) / Math.sin(t) / lb;
+  return a.map((x, i) => L * (x * u + b[i] * v));
+};
 const FIG_DEMO = (() => {
   const T = {}, V = DV;
   // 常用的姿勢片段
@@ -1105,7 +1121,7 @@ const FIG_DEMO = (() => {
   T.機械上斜推 = { ...T.機械推胸, f:pre(SEAT, s => [['bdir','uarm',V([0.8,0.05,-0.5],[0.22,0.45,0.9],s)], ['bdir','farm',V([0.05,0.35,0.95],[0.12,0.45,0.9],s)], ['bpalm',[0,-1,0]]]) };
   T.窄推 = { ...T.臥推, f:pre(LIE, s => [['bdir','uarm',V([0.38,-0.25,-0.88],[0.12,-0.03,1],s)], ['bdir','farm',V([0.03,-0.1,1],[0.06,0,1],s)], ['bpalm',[0,-1,0]]]), barLen:5.5 };
   T.啞鈴窄推 = { ...T.窄推, eq:'db', f:pre(LIE, s => [['bdir','uarm',V([0.38,-0.25,-0.88],[0.12,-0.03,1],s)], ['bdir','farm',V([0.03,-0.1,1],[0.06,0,1],s)], ['bpalm',[-1,0,0]]]) };
-  T.伏地挺身 = { cam:[1.35, 0.25], grip:0, f:s => [['body','x',V([66],[80],s)[0]], ['dir','uarm',V([0.25,-1,0.05],[0.7,0.3,-0.6],s)], ['dir','farm',V([0.12,-1,0],[0.05,-1,0.1],s)], ['palm',[0,-1,0]]] };
+  T.伏地挺身 = { dn:1, cam:[1.35, 0.25], grip:0, f:s => [['body','x',V([66],[80],s)[0]], ['dir','uarm',V([0.25,-1,0.05],[0.7,0.3,-0.6],s)], ['dir','farm',V([0.12,-1,0],[0.05,-1,0.1],s)], ['palm',[0,0,-1]], ['dir','hand',[-0.05,-0.12,1]]] };
   // 飛鳥：手肘從頭到尾固定微彎，只有肩膀在轉，兩手最後在胸口正前方合起來；打開時挺胸、合起來時胸口微收
   const FLY = (a0, a1, e, y0, y1) => s => [...ARC(a0, a1, e, y0, y1)(s), ['bpalm',V([0,0,1],[-1,0,0.1],Math.min(1, s * 1.1))]];
   T.機械飛鳥 = { cam:[0.5, 0.35], eq:'handle', lock:0, props:[...SEATP, ...BACKP], tr:TR(-4,1,-9,3), f:pre(SEAT, FLY(-14,84,32,-0.04)) };
@@ -1113,13 +1129,13 @@ const FIG_DEMO = (() => {
   T.上斜飛鳥 = { ...T.啞鈴飛鳥, cam:[0.75, 0.4], props:INCLP(-60), f:pre(INCL(-60), FLY(-12,80,28,0)) };
   const SPLIT = [['dir','thigh右',[0.12,-1,0.34]], ['dir','shin右',[0.06,-1,-0.06]], ['keep','foot右'], ['dir','thigh左',[0.12,-1,-0.2]], ['dir','shin左',[0.06,-1,-0.3]], ['rot','foot左','x',14]];   // 前後腳站
   T.滑輪飛鳥 = { cam:[0.6, 0.2], eq:'handle', cable:[7,8,-3], tr:TR(8,18,-8,6), f:pre(SPLIT, FLY(-10,82,28,0.22,-0.42)) };
-  T.站姿夾胸 = { cam:[0.6, 0.15], eq:'db', frame:'upper', tr:TR(6,-1,2,-5), f:pre(SOFT, s => [...ARC(25,84,24,-1.7,0)(s), ['bpalm',V([-0.3,0,1],[-0.5,0.85,0],s)]]) };   // 站姿啞鈴內旋：從大腿旁往前上方抬、夾到胸口前
+  T.站姿夾胸 = { cam:[0.6, 0.15], eq:'db', frame:'upper', tr:TR(6,-1,2,-5), f:pre(SOFT, s => [['bdir','uarm',V([0.35,-1,0.3],[0.08,-0.22,1],s)], ['bdir','farm',V([0.28,-1,0.55],[-0.14,0.12,1],s)], ['bpalm',V([-0.3,0,1],[-0.3,0.95,0],s)]]) };   // 站姿啞鈴內旋：從大腿旁往前上方抬、夾到胸口前
   // ── 肩 ──
   const OHP = s => [['bdir','uarm',V([0.9,-0.3,0.25],[0.32,1,0.06],s)], ['bdir','farm',V([0.05,1,0.1],[0.12,1,0],s)], ['bpalm',[0,0,1]]];
   T.啞鈴肩推 = { cam:[0.55, 0.15], eq:'db', lock:0, tr:TR(-4,-1,-7,-2), props:[...SEATP, ...BACKP], frame:'upper', f:pre(SEAT, OHP) };
   T.機械肩推 = { ...T.啞鈴肩推, eq:'handle' };
   T.史密斯肩推 = { ...T.啞鈴肩推, eq:'bar', noPlates:1, barLen:6 };
-  T.阿諾肩推 = { ...T.啞鈴肩推, f:pre(SEAT, s => [['bdir','uarm',V([0.4,-0.55,0.72],[0.32,1,0.06],s)], ['bdir','farm',V([-0.05,1,0.12],[0.12,1,0],s)], ['bpalm',V([0,0,-1],[0,0,1],s)]]) };
+  T.阿諾肩推 = { ...T.啞鈴肩推, f:pre(SEAT, s => [['bdir','uarm',V([0.2,-0.6,0.75],[0.32,1,0.06],s)], ['bdir','farm',V([-0.05,1,0.12],[0.12,1,0],s)], ['bpalm',[-Math.sin(Math.PI * s),0,-Math.cos(Math.PI * s)]]]) };
   T.軍式推舉 = { cam:[0.9, 0.15], eq:'bar', tr:TR(-5,2,-7,0), f:s => [['bdir','uarm',V([0.55,-0.5,0.65],[0.3,1,0.08],s)], ['bdir','farm',V([0.05,1,0.2],[0.1,1,0],s)], ['bpalm',[0,0,1]]] };
   // 側平舉：開始時身體微微前傾、手在大腿旁；往上抬時髖和胸口跟著打直、肩膀微聳，手肘固定微彎、手臂略偏前（肩胛面）
   const LAT = s => [...RAISE(12,92,0.28,16)(s), ['bpalm',V([-1,0,0.15],[0,-1,0.12],s)]];
@@ -1155,17 +1171,17 @@ const FIG_DEMO = (() => {
   T.握力 = { cam:[1.0, 0.2], frame:'upper', zoom:1.5, f:s => [['bdir','uarm',[0.15,-1,0.1]], ['bdir','farm',[0.1,-0.2,1]], ['bpalm',[-1,0,0]], ['grip',V([0.15],[1.1],s)[0]]] };
   T.三頭下壓 = { cam:[1.2, 0.15], eq:'handle', cable:[0,9,3], frame:'upper', tr:TR(8,13,0,5), f:s => [...SOFT, ['bdir','uarm',V([0.12,-1,0.15],[0.12,-1,0.06],s)], ['bdir','farm',V([0.05,0.3,1],[0.05,-1,0.1],s)], ['bpalm',V([0,-1,0],[0,0,-1],s)]] };
   T.單手下壓 = { ...T.三頭下壓, one:1, f:s => [...SOFT, ['bdir','uarm右',V([0.12,-1,0.15],[0.12,-1,0.06],s)], ['bdir','farm右',V([0.05,0.3,1],[0.05,-1,0.1],s)], ['bpalm',[-1,0,0]]] };
-  const OHE = s => [['bdir','uarm',[0.15,1,0.06]], ['bdir','farm',V([-0.15,-0.6,-0.78],[0.05,1,0.05],s)], ['bpalm',[0,0,1]]];
+  const OHE = s => [['bdir','uarm',[0.15,1,0.06]], ['bdir','farm',V([-0.15,-0.6,-0.78],[0.05,1,0.05],s)], ['bpalm',[-1,0,0]]];
   T.過頭三頭 = { cam:[1.57, 0.15], eq:'goblet', frame:'upper', tr:TR(-3,1,-6,-1), f:pre(SOFT, OHE) };
   T.滑輪過頭三頭 = { ...T.過頭三頭, eq:'handle', cable:[0,-3,-7], tr:TR(8,16,0,3) };
   T.三頭後踢 = { cam:[1.45, 0.12], eq:'db', f:s => [...BEND(45), ['dir','uarm',[0.12,0.1,-1]], ['dir','farm',V([0.05,-1,0.05],[0.05,0.12,-1],s)], ['palm',[-1,0,0]]] };
   T.仰臥三頭 = { cam:[1.3, 0.35], eq:'bar', barLen:4.5, lock:0, props:BENCH, f:pre(LIE, s => [['dir','uarm',[0.12,1,-0.3]], ['dir','farm',V([0.02,-0.2,-1],[0.1,1,-0.25],s)], ['palm',[0,0.3,1]]]) };
-  T.雙槓 = { cam:[1.2, 0.15], zoom:1.05, tr:TR(-6,12,-4,4), eq:'rails', lock:0, anchor:'hands', f:s => [['rot','hip','x',15], ['dir','uarm',V([0.25,-1,-0.1],[0.3,-0.3,-0.9],s)], ['dir','farm',[0.06,-1,0.05]], ['palm',[-1,0,0]], ['dir','thigh',[0.1,-1,0.15]], ['dir','shin',[0.05,-0.6,-0.8]]] };
+  T.雙槓 = { dn:1, cam:[1.2, 0.15], zoom:1.05, tr:TR(-6,12,-4,4), eq:'rails', lock:0, anchor:'hands', f:s => [['rot','hip','x',15], ['dir','uarm',V([0.25,-1,-0.1],[0.3,-0.3,-0.9],s)], ['dir','farm',[0.06,-1,0.05]], ['palm',[-1,0,0]], ['dir','thigh',[0.1,-1,0.15]], ['dir','shin',[0.05,-0.6,-0.8]]] };
   T.機械雙槓 = { cam:[1.3, 0.15], eq:'handle', lock:0, props:[...SEATP, ...BACKP], f:pre(SEAT, s => [['dir','uarm',V([0.3,-0.3,-0.9],[0.25,-1,-0.1],s)], ['dir','farm',[0.06,-1,0.05]], ['palm',[-1,0,0]]]) };
   // ── 背 ──
   const PULL = (p, end) => s => [['dir','uarm',V([0.42,1,0.05],end || [0.9,-0.4,-0.15],s)], ['dir','farm',V([0.35,1,0.05],[-0.05,1,0.12],s)], ['bpalm',p]];
   T.引體向上 = { cam:[2.6, 0.12], eq:'bar', noPlates:1, barLen:5.5, lock:0, anchor:'hands', tr:TR(2,-14,3,-9), f:pre([['dir','thigh',[0.08,-1,0.05]], ['dir','shin',[0.04,-1,-0.3]]], PULL([0,0,1])) };
-  T.反手引體 = { ...T.引體向上, f:pre([['dir','thigh',[0.08,-1,0.05]], ['dir','shin',[0.04,-1,-0.3]]], s => [['dir','uarm',V([0.25,1,0.05],[0.45,-0.7,0.5],s)], ['dir','farm',V([0.2,1,0.05],[-0.05,1,0.15],s)], ['bpalm',[0,0,-1]]]) };
+  T.反手引體 = { ...T.引體向上, f:pre([['dir','thigh',[0.08,-1,0.05]], ['dir','shin',[0.04,-1,-0.3]]], s => [['dir','uarm',V([0.25,1,0.05],[0.2,-0.75,0.6],s)], ['dir','farm',V([0.2,1,0.05],[0.05,1,0.1],s)], ['bpalm',[0,0,-1]]]) };
   T.下拉 = { cam:[2.6, 0.15], eq:'bar', noPlates:1, barLen:5.5, lock:0, props:SEATP, tr:TR(-2,-18,4,-9), f:pre(SEAT, PULL([0,0,1])) };
   T.站姿下拉 = { ...T.下拉, lock:1, props:null, tr:TR(4,-9,4,-8), f:pre(SOFT, PULL([0,0,1])) };
   T.直臂下拉 = { cam:[1.45, 0.1], eq:'bar', noPlates:1, barLen:3.5, cable:[0,9,7], tr:TR(30,10,4,-5), f:s => [...SOFT, ['dir','uarm',V([0.2,0.75,0.65],[0.15,-1,-0.1],s)], ['dir','farm',V([0.18,0.75,0.68],[0.12,-1,-0.05],s)], ['bpalm',[0,-1,0]]] };
@@ -1177,23 +1193,25 @@ const FIG_DEMO = (() => {
   T.山羊挺身 = { cam:[1.5, 0.2], lock:0, grip:0.4, props:[['box',[0,-1.3,-2.6],[2.8,1.0,4.5]]], f:s => [['body','x',90], ['rot','hip','x',V([70],[0],s)[0]], ['bdir','uarm',[0.45,-0.55,0.7]], ['bdir','farm',[-0.95,0.25,0.15]]] };
   // ── 腿 ──
   const SQ = (h, arms) => s => [['rot','hip','x',V([0],[h],s)[0]], ['dir','thigh',V([0.18,-1,0.06],[0.36,-0.25,0.9],s)], ['dir','shin',V([0.06,-1,0],[0.17,-0.8,-0.58],s)], ['keep','foot'], ...arms];
-  T.深蹲 = { cam:[1.1, 0.15], eq:'bar', f:SQ(38, [['bdir','uarm',[0.55,-0.75,-0.55]], ['bdir','farm',[0.2,0.95,-0.05]], ['bpalm',[0,0,1]]]) };
+  T.深蹲 = { dn:1, cam:[1.1, 0.15], eq:'bar', f:SQ(38, [['bdir','uarm',[0.55,-0.75,-0.55]], ['bdir','farm',[0.2,0.95,-0.05]], ['bpalm',[0,0,1]]]) };
   T.前蹲舉 = { ...T.深蹲, f:SQ(22, [['bdir','uarm',[0.12,-0.05,1]], ['bdir','farm',[-0.75,0.35,-0.5]], ['bpalm',[0,-1,0]], ['grip',0.6]]) };
   T.高腳杯深蹲 = { ...T.深蹲, eq:'goblet', f:SQ(25, [['bdir','uarm',[0.3,-0.65,0.7]], ['bdir','farm',[-0.6,0.75,0.3]], ['bpalm',[-1,0,0]]]) };
   T.哈克深蹲 = { ...T.深蹲, eq:'handle', props:INCLP(-22).slice(0, 1), f:s => [['body','x',-22], ['rot','neck','x',10], ['dir','thigh',V([0.16,-0.9,0.42],[0.32,0.05,1],s)], ['dir','shin',V([0.06,-0.92,0.38],[0.14,-1,-0.12],s)], ['keep','foot'], ['bdir','uarm',[0.35,-0.85,0.35]], ['bdir','farm',[0.05,0.75,0.7]], ['bpalm',[-1,0,0]]] };
-  T.跨步蹲 = { cam:[1.3, 0.12], eq:'db', tr:TR(2,8), f:s => [['dir','thigh右',V([0.1,-1,0.22],[0.12,-0.12,1],s)], ['dir','shin右',V([0.05,-1,0],[0.05,-1,-0.22],s)], ['keep','foot右'],
-    ['dir','thigh左',V([0.1,-1,-0.3],[0.1,-1,0.05],s)], ['dir','shin左',V([0.05,-0.85,-0.5],[0.05,0.12,-1],s)], ['dir','foot左',V([0.05,-0.75,0.65],[0.05,-0.9,0.45],s)], ...HANG, ['palm',[-1,0,0]]] };
+  // 後腳小腿的角度：算到腳尖剛好點在地上（大腿 3.24、小腿 3.93、腳掌 1.38 長）
+  const backShin = s => { const c = v => -v[1] / Math.hypot(...v), up = 3.24 * (c(V([0.1,-1,0.22],[0.12,-0.12,1],s)) - c(V([0.1,-1,-0.3],[0.1,-1,0.05],s))) + 3.93 * c(V([0.05,-1,0],[0.05,-1,-0.22],s)) + 0.42 - 1.04, y = Math.min(0.98, up / 3.93); return [0.05, -y, -Math.sqrt(1 - y * y)]; };
+  T.跨步蹲 = { dn:1, cam:[1.3, 0.12], eq:'db', tr:TR(2,8), f:s => [['dir','thigh右',V([0.1,-1,0.22],[0.12,-0.12,1],s)], ['dir','shin右',V([0.05,-1,0],[0.05,-1,-0.22],s)], ['keep','foot右'],
+    ['dir','thigh左',V([0.1,-1,-0.3],[0.1,-1,0.05],s)], ['dir','shin左',backShin(s)], ['dir','foot左',[0.05,-0.75,0.65]], ...HANG, ['palm',[-1,0,0]]] };
   T.腿伸 = { cam:[1.5, 0.1], eq:'handle', lock:0, props:[...SEATP, ...BACKP], f:s => [...SEAT.filter(o => o[1] !== 'shin'), ['dir','shin',V([0.05,-1,0.15],[0.05,0.1,1],s)], ['dir','uarm',[0.3,-1,-0.1]], ['dir','farm',[0.1,-1,0.15]], ['palm',[-1,0,0]]] };
   T.腿推 = { cam:[1.45, 0.2], eq:'handle', lock:0, props:INCLP(-50), f:s => [['body','x',-50], ['y',-2.6], ['dir','thigh',V([0.2,0.95,0.25],[0.14,0.62,0.77],s)], ['dir','shin',V([0.06,0.1,1],[0.12,0.62,0.77],s)], ['dir','foot',[0.1,0.8,-0.6]], ['bdir','uarm',[0.2,-1,0.1]], ['bdir','farm',[0.1,-0.2,1]], ['bpalm',[-1,0,0]]] };
   const DL = (h, th, sh, arm) => s => [['rot','hip','x',V([0],[h],s)[0]], ['rot','spine','x',V([0],[8],s)[0]], ['dir','thigh',V([0.15,-1,0.05],th,s)], ['dir','shin',V([0.06,-1,0.05],sh,s)], ['keep','foot'], ['dir','uarm',arm || [0.14,-1,0.02]], ['dir','farm',arm || [0.14,-1,0.02]], ['palm',[0,0,-1]]];
-  T.硬舉 = { cam:[1.25, 0.15], eq:'bar', f:DL(62, [0.2,-0.72,0.66], [0.12,-0.92,-0.38]) };
+  T.硬舉 = { dn:1, cam:[1.25, 0.15], eq:'bar', f:DL(62, [0.2,-0.72,0.66], [0.12,-0.92,-0.38]) };
   T.羅馬尼亞硬舉 = { ...T.硬舉, f:DL(72, [0.15,-1,0.18], [0.06,-1,-0.1]) };
   T.啞鈴羅馬尼亞 = { ...T.羅馬尼亞硬舉, eq:'db' };
   T.相撲硬舉 = { ...T.硬舉, cam:[0.7, 0.15], f:s => [['rot','hip','x',V([0],[40],s)[0]], ['dir','thigh',V([0.42,-1,0.12],[0.72,-0.55,0.42],s)], ['dir','shin',V([0.3,-1,0],[0.32,-0.92,-0.25],s)], ['keep','foot'], ['dir','uarm',[0.03,-1,0.02]], ['dir','farm',[0.02,-1,0.02]], ['palm',[0,0,-1]]] };
   T.臀推 = { cam:[1.2, 0.25], eq:'bar', lock:0, props:[['box',[0,-1.4,-4.9],[6,3.9,2.2]]], f:s => [['body','x',V([-62],[-88],s)[0]], ['y',V([-0.92],[0.9],s)[0]], ['dir','thigh',V([0.25,0.45,0.85],[0.25,0.02,1],s)], ['dir','shin',[0.05,-1,0.1]], ['keep','foot'], ['bdir','uarm',[0.42,-0.9,0.05]], ['bdir','farm',[-0.12,-0.95,0.32]], ['bpalm',[0,0,-1]]] };
   T.坐姿腿彎舉 = { cam:[1.5, 0.1], eq:'handle', lock:0, props:[...SEATP, ...BACKP], f:s => [...SEAT.filter(o => o[1] !== 'shin'), ['dir','shin',V([0.05,-0.05,1],[0.05,-0.85,-0.5],s)], ['dir','uarm',[0.3,-1,-0.1]], ['dir','farm',[0.1,-1,0.15]], ['palm',[-1,0,0]]] };
   T.俯臥腿彎舉 = { cam:[1.5, 0.25], eq:'handle', lock:0, props:[['box',[0,-1.4,-1.5],[2.8,0.8,10]]], f:s => [['body','x',90], ['dir','shin',V([0.06,0,-1],[0.06,0.95,-0.3],s)], ['bdir','uarm',[0.3,0.9,0.3]], ['bdir','farm',[0.1,0.3,0.95]], ['bpalm',[0,0,-1]]] };
-  T.腿後踢 = { cam:[1.5, 0.12], eq:'handle', f:s => [['rot','hip','x',35], ['dir','thigh右',V([0.1,-0.95,0.3],[0.1,-0.12,-0.97],s)], ['dir','shin右',V([0.05,-1,0.05],[0.05,-0.1,-1],s)], ['bdir','uarm',[0.2,-0.6,0.8]], ['bdir','farm',[0.05,0,1]], ['bpalm',[-1,0,0]]] };
+  T.腿後踢 = { cam:[1.5, 0.12], eq:'handle', f:s => [['rot','hip','x',35], ['dir','thigh右',V([0.1,-0.95,0.3],[0.1,-0.5,-0.86],s)], ['dir','shin右',V([0.05,-1,0.05],[0.05,-0.55,-0.83],s)], ['bdir','uarm',[0.2,-0.6,0.8]], ['bdir','farm',[0.05,0,1]], ['bpalm',[-1,0,0]]] };
   T.腿外展 = { cam:[0, 0.6], lock:0, props:[...SEATP, ...BACKP], grip:0.5, f:s => [['dir','thigh',V([0.05,-0.05,1],[0.6,-0.05,0.8],s)], ['dir','shin',V([0.03,-1,0.1],[0.3,-1,0.1],s)], ['keep','foot'], ['y',-3.6], ['dir','uarm',[0.3,-1,-0.1]], ['dir','farm',[0.1,-1,0.15]]] };
   T.腿內收 = { ...T.腿外展, f:s => T.腿外展.f(1 - s) };
   T.提踵 = { cam:[1.5, 0.05], eq:'db', frame:'lower', zoom:1.2, f:s => [['rot','foot','x',V([0],[30],s)[0]], ...HANG, ['palm',[-1,0,0]]] };
@@ -1207,10 +1225,10 @@ const FIG_DEMO = (() => {
   T.撐體抬腿 = { ...T.單槓抬腿, eq:'handle', f:s => [['dir','uarm',[0.2,-1,-0.05]], ['dir','farm',[0.05,0,1]], ['palm',[-1,0,0]], ['dir','thigh',V([0.08,-1,0.05],[0.14,0.2,1],s)], ['dir','shin',V([0.04,-1,0.05],[0.06,-0.85,0.5],s)]] };
   T.空中腳踏車 = { cam:[1.2, 0.35], period:3.2, f:(s, a) => { const k = (a + 1) / 2; return [['body','x',-90], ['rot','spine','x',28], ['rot','spine','y',-25 * a], ...HEAD,
     ['dir','thigh右',V([0.12,0.25,1],[0.12,0.85,0.5],k)], ['dir','shin右',V([0.05,0.25,1],[0.05,-0.6,0.8],k)], ['dir','thigh左',V([0.12,0.25,1],[0.12,0.85,0.5],1 - k)], ['dir','shin左',V([0.05,0.25,1],[0.05,-0.6,0.8],1 - k)]]; } };
-  T.轉體 = { cam:[0.4, 0.35], eq:'plate', period:3.2, f:(s, a) => [['rot','hip','x',-40], ['dir','thigh',[0.15,0.55,0.83]], ['dir','shin',[0.05,-0.3,0.95]], ['rot','spine','y',30 * a], ['bdir','uarm',[0.3,-0.5,0.8]], ['bdir','farm',[-0.75,0.3,0.6]], ['bpalm',[-1,0,0]]] };
-  T.健腹輪 = { cam:[1.5, 0.15], eq:'handle', f:s => [['dir','thigh',V([0.12,-1,0.1],[0.12,-0.55,-0.83],s)], ['dir','shin',[0.05,-0.05,-1]], ['dir','foot',[0.05,-0.3,-1]], ['rot','hip','x',V([70],[82],s)[0]], ['dir','uarm',V([0.15,-1,0.15],[0.12,-0.3,1],s)], ['dir','farm',V([0.15,-1,0.15],[0.12,-0.3,1],s)], ['palm',[0,-1,0]]] };
+  T.轉體 = { cam:[0.4, 0.35], eq:'plate', period:3.2, f:(s, a) => [['rot','hip','x',-40], ['dir','thigh',[0.15,0.55,0.83]], ['dir','shin',[0.05,-0.3,0.95]], ['rot','spine','y',30 * a], ['bdir','uarm',[0.3,-0.8,0.55]], ['bdir','farm',[-0.6,0,0.8]], ['bpalm',[-1,0,0]]] };
+  T.健腹輪 = { dn:1, cam:[1.5, 0.15], eq:'handle', f:s => [['dir','thigh',V([0.12,-1,0.1],[0.12,-0.55,-0.83],s)], ['dir','shin',[0.05,-0.05,-1]], ['dir','foot',[0.05,-0.3,-1]], ['rot','hip','x',V([70],[82],s)[0]], ['dir','uarm',V([0.15,-1,0.15],[0.12,-0.3,1],s)], ['dir','farm',V([0.15,-1,0.15],[0.12,-0.3,1],s)], ['palm',[0,-1,0]]] };
   T.棒式 = { cam:[1.4, 0.2], grip:0.5, tr:TR(0,0,-2,2), f:s => [['body','x',V([88],[85],s)[0]], ['dir','uarm',[0.15,-1,0]], ['dir','farm',[-0.1,0,1]], ['palm',[0,-1,0]]] };
-  return { period:2.4, times:0, palmSign:-1, thumbDeg:40, sh:{ from:40, up:0.3, max:36, fwd:14, back:12, part:0.4 }, T };   // sh＝肩帶跟手臂連動（度）   // times＝播幾次就自動縮起來（0＝一直播）
+  return { tempo:[0.95, 0.3, 1.35, 0.2], times:0, palmSign:-1, thumbDeg:40, sh:{ from:40, up:0.42, max:50, fwd:14, back:12, part:0.85, roll:0.45, twist:0.45 }, T };   // tempo＝一下的節奏（秒）：[出力, 頂點停一下, 放下, 換下一下前停一下]；模板有 period 的（左右輪流）照等速。sh＝肩帶跟手臂連動（度）；part＝上臂擺動在肩關節轉的比例（其餘在上臂，肩膀上緣才不會凹）、roll＝上臂自轉分給肩頭的比例、twist＝翻掌分給前臂前半段的比例   // times＝播幾次就自動縮起來（0＝一直播）
 })();
 const FIG_SKINS = {
   // light／dark：淺色、深色模式的顏色。paper＝底色、ink＝線、accent＝練得多的部位、rim＝邊緣反光
@@ -1644,6 +1662,8 @@ const FIG3D = (() => {
         thigh:hv(R.shin).sub(hv(R.thigh)), shin:hv(R.foot).sub(hv(R.shin)), foot:hv(toe).sub(hv(R.foot)) };
       JR = { seg }; for (const k in R) JR[k] = [R[k], sideOf(R[k])];
       JR.sh = [bones[R.uarm].p, sideOf(bones[R.uarm].p)];   // 肩頭骨（上臂的上一節）
+      JR.low = JR.farm.map(f => bones.findIndex(b => b.p === f));   // 前臂後半段
+      JR.hinge = new THREE.Vector3().crossVectors(JR.seg.uarm, JR.seg.farm).normalize();   // 手肘的轉軸（右手）
       JR.root = [0]; JR.hip = [bones.findIndex(b => b.g === 0 && b.p === 0 && Math.abs(b.h[0]) < 1e-3 && b.h[1] > 0.2 && b.h[1] < 0.6)];
       JR.spine = core.filter(i => bones[i].h[1] > 1 && bones[i].h[1] < 2.6); JR.neck = neck; JR.chest = core.filter(i => bones[i].h[1] > 3).pop();
       // 手：指節軸（食指根→小指根）、手掌朝向（FIG_DEMO.palmSign 決定正負）；握拳要彎的指節（每指 3 節）
@@ -1658,7 +1678,7 @@ const FIG3D = (() => {
     const qAx = (ax, deg) => new THREE.Quaternion().setFromAxisAngle(ax.clone().normalize(), deg * Math.PI / 180);
     const AX = { x:new THREE.Vector3(1, 0, 0), y:new THREE.Vector3(0, 1, 0), z:new THREE.Vector3(0, 0, 1) };
     // 一格姿勢：Q＝站姿四元數表、ops＝模板這一格的指令；回傳每根骨頭的轉動（skin 用的格式）
-    function demoPose(Q, ops, grip) {
+    function demoPose(Q, ops, grip, arm) {
       const J = joints(), Rs = bones.map((_, i) => toQ(Q, i)), Gs = [], Gn = [], R = [];
       for (let i = 0; i < nb; i++) { const p = bones[i].p; Gs[i] = p >= 0 ? Rs[i].clone().multiply(Gs[p]) : Rs[i].clone(); }
       // 指令整理到骨頭上：每根骨頭一串 [種類, 值, 左邊?]
@@ -1692,11 +1712,26 @@ const FIG3D = (() => {
         const az = AX.z.clone().applyQuaternion(body), ay = AX.y.clone().applyQuaternion(body), k = L ? -1 : 1;
         return qAx(ay, -k * fw).multiply(qAx(az, k * up)).multiply(G);
       }
-      function shPart(L, i, G) {
-        const ua = J.uarm[L ? 1 : 0], o = (per.get(ua) || []).find(o => o.k === 'dir' || o.k === 'bdir'); if (!o) return G;
-        const t = o.v.clone().normalize(); if (o.k === 'bdir') t.applyQuaternion(chg(J.chest)).normalize();
-        const d0 = L ? MX(J.seg.uarm) : J.seg.uarm.clone(), cur = d0.applyQuaternion(G.clone().multiply(Gs[i].clone().invert()).multiply(Gs[ua])).normalize();
-        return new THREE.Quaternion().slerp(new THREE.Quaternion().setFromUnitVectors(cur, t), FIG_DEMO.sh.part).multiply(G);
+      // 手臂（v6.30）：真正的肩關節是肩頭骨，上臂的擺動全部在這裡轉；再繞上臂自己的軸轉（roll），
+      // 讓手肘的彎曲方向對準前臂要去的方向。roll 分給肩頭骨 FIG_DEMO.sh.roll、剩下的給上臂骨。
+      const dirOf = (bi, body) => { const o = (per.get(bi) || []).find(o => o.k === 'dir' || o.k === 'bdir'); if (!o) return null; const t = o.v.clone().normalize(); return o.k === 'bdir' ? t.applyQuaternion(body).normalize() : t; };
+      const armS = [null, null], armT = [0, 0];
+      function shSwing(L, i, G) {
+        const e = L ? 1 : 0, body = chg(J.chest), t = dirOf(J.uarm[e], body); if (!t) return G;
+        const P = Gn[bones[i].p], d0 = (L ? MX(J.seg.uarm) : J.seg.uarm.clone()).applyQuaternion(P).normalize();
+        let S = new THREE.Quaternion().setFromUnitVectors(d0, t).multiply(P);   // 從骨架原始姿勢直接擺過去，不經過站姿（站姿的扭轉不會留下來）
+        const ft = dirOf(J.farm[e], body); let a = 0, w = 0;
+        if (ft) {
+          const h = new THREE.Vector3().crossVectors(t, ft), c = (L ? MX(J.hinge).negate() : J.hinge.clone()).applyQuaternion(S);
+          w = h.length(); c.sub(t.clone().multiplyScalar(c.dot(t))).normalize();
+          if (w > 1e-4) { h.normalize(); a = Math.atan2(t.dot(new THREE.Vector3().crossVectors(c, h)), c.dot(h)); if (L) a = -a; }
+          if (t.dot(ft) < 0) w = Math.max(w, 0.3);
+        }
+        if (arm && arm.rec) arm.rec.roll[e] = [a, w]; if (arm && arm.roll) a = arm.roll[e];
+        const k = L ? -1 : 1;
+        armS[e] = new THREE.Quaternion().setFromAxisAngle(t, k * a).multiply(S);   // 上臂最後的方向
+        const H = new THREE.Quaternion().setFromAxisAngle(t, k * a * FIG_DEMO.sh.roll).multiply(S), pt = FIG_DEMO.sh.part;
+        return pt < 1 ? P.clone().slerp(H, pt) : H;
       }
       for (let i = 0; i < nb; i++) {
         const p = bones[i].p;
@@ -1704,7 +1739,14 @@ const FIG3D = (() => {
         const cs = J.clav.indexOf(i);
         if (cs >= 0 && !(per.get(i) || []).length) G = shoulder(cs === 1, G);
         const ps = J.sh.indexOf(i);
-        if (ps >= 0 && !(per.get(i) || []).length) G = shPart(ps === 1, i, G);   // 肩頭（三角肌那塊）分一部分手臂的轉動，不會留在原地   // 肩帶跟著手臂：抬手肩膀跟著上來、往前推肩膀往前送、往後拉肩胛往後夾
+        if (ps >= 0 && !(per.get(i) || []).length) G = shSwing(ps === 1, i, G);   // 肩帶跟著手臂：抬手肩膀跟著上來、往前推肩膀往前送、往後拉肩胛往後夾
+        const us = J.uarm.indexOf(i), ls = J.low.indexOf(i);
+        if (us >= 0 && armS[us]) G = armS[us].clone();
+        if (J.farm.includes(i) && dirOf(i, chg(J.chest)) && dirOf(J.uarm[J.farm.indexOf(i)], chg(J.chest))) G = Gn[p].clone();   // 前臂從上臂接著彎（不帶站姿的扭轉）
+        if (ls >= 0 && palmT) {   // 翻掌：前臂後半段
+          const L = ls === 1, ax = (L ? MX(J.seg.farm) : J.seg.farm.clone()).applyQuaternion(Gn[p]).normalize();
+          G = new THREE.Quaternion().setFromAxisAngle(ax, (L ? -1 : 1) * armT[ls] * (1 - FIG_DEMO.sh.twist)).multiply(Gn[p]);
+        }
         for (const o of per.get(i) || []) {
           if (o.k === 'rot') G = qAx(o.ax, o.deg).multiply(G);
           else if (o.k === 'dir' || o.k === 'bdir' || o.k === 'keep') {
@@ -1716,13 +1758,16 @@ const FIG3D = (() => {
             const pr = J.farm[o.L ? 1 : 0], t = (o.L ? MX(J.seg.farm) : J.seg.farm.clone()).applyQuaternion(Gn[pr]).normalize(), cur = (o.L ? MX(J.seg.hand) : J.seg.hand.clone()).applyQuaternion(G).normalize();
             G = new THREE.Quaternion().setFromUnitVectors(cur, t).multiply(G);
           } else if (o.k === 'palm') {
-            // 轉前臂（繞自己的方向）讓手掌朝目標方向
-            const ax = (o.L ? MX(J.seg.farm) : J.seg.farm.clone()).applyQuaternion(G).normalize();
-            const hi = J.hand[o.L ? 1 : 0], rel = Gs[i].clone().invert().multiply(Gs[hi]);   // 手相對前臂（站姿）
-            const pn = (o.L ? MX(J.palmN) : J.palmN.clone()).applyQuaternion(G.clone().multiply(rel));
-            const tv = o.v.clone(); if (o.body) tv.applyQuaternion(chg(J.chest));
-            const a = pn.sub(ax.clone().multiplyScalar(pn.dot(ax))), b = tv.sub(ax.clone().multiplyScalar(tv.dot(ax)));
-            if (a.lengthSq() > 1e-6 && b.lengthSq() > 1e-6) { a.normalize(); b.normalize(); G = new THREE.Quaternion().setFromAxisAngle(ax, Math.atan2(ax.dot(new THREE.Vector3().crossVectors(a, b)), a.dot(b))).multiply(G); }
+            // 翻掌（繞前臂轉）：0＝虎口朝上的中立位置、±90 度是人做得到的範圍，用角度算，整段動作連續、不會突然翻面
+            const e = o.L ? 1 : 0, ax = (o.L ? MX(J.seg.farm) : J.seg.farm.clone()).applyQuaternion(G).normalize();
+            const flat = v => v.sub(ax.clone().multiplyScalar(v.dot(ax))), ang = (a, b) => Math.atan2(ax.dot(new THREE.Vector3().crossVectors(a, b)), a.dot(b)) * (o.L ? -1 : 1);
+            const hg = flat((o.L ? MX(J.hinge) : J.hinge.clone()).applyQuaternion(G)).normalize(), pn = flat((o.L ? MX(J.palmN) : J.palmN.clone()).applyQuaternion(G)).normalize();
+            const tv = o.v.clone(); if (o.body) tv.applyQuaternion(chg(J.chest)); flat(tv);
+            const w = tv.length(); let a = w > 1e-4 ? ang(hg, tv.normalize()) : 0;
+            if (arm && arm.palm) a = arm.palm[e]; else if (arm && arm.rec) arm.rec.palm[e] = [a, w];
+            armT[e] = a - ang(hg, pn);
+            armT[e] = Math.atan2(Math.sin(armT[e]), Math.cos(armT[e]));
+            G = new THREE.Quaternion().setFromAxisAngle(ax, (o.L ? -1 : 1) * armT[e] * FIG_DEMO.sh.twist).multiply(G);
           }
         }
         // 握拳：手指每節繞指節軸彎；大拇指往掌心收
@@ -1772,6 +1817,12 @@ const FIG3D = (() => {
       for (const [k, c, s, rx] of T.props || []) { const o = new THREE.Mesh(k === 'rod' ? cyl : box, k === 'rod' ? eqMat : eqMat2);
         o.position.set(...c); o.scale.set(...s); if (rx) o.rotation.x = rx * Math.PI / 180; if (k === 'rod') o.rotation.z = Math.PI / 2; eqG.add(o); EQ.props.push(o); }
     }
+    // 一輪的角度（度數 [弧度, 可信度]）抹順：不可信的格子用附近的補，全部都不可信＝0
+    function armSmooth(v, lo, hi) {
+      const N = v.length, W = v.map(([, w]) => { const k = Math.min(1, Math.max(0, (w - lo) / (hi - lo))); return k * k * (3 - 2 * k); });
+      if (Math.max(...W) < 0.02) return v.map(() => 0);
+      return v.map((_, f) => { let a = 0, b = 0; for (let j = 0; j < N; j++) { let d = Math.abs(j - f); d = Math.min(d, N - d); const g = W[j] * (Math.exp(-d * d / 4.5) + 1e-4 * Math.exp(-d / 2)); a += g * v[j][0]; b += g; } return a / b; });
+    }
     let demoBox = null;
     function demo(kind, fix) {   // fix＝停在動作的哪個位置（0～1，0.5＝做到最滿），測試截圖用
       if (D.M.anims[kind] && !FIG_DEMO.T[kind]) { eqT = null; demoBox = null; startAnim(kind); if (fix != null) play.fix = fix; return true; }   // 跑步之類：直接播
@@ -1780,14 +1831,22 @@ const FIG3D = (() => {
       if (!D.M.anims[nm]) {
         const P0 = D.M.poses['站立'] || {}, N = 24, keep = cur.map(q => q.clone());
         const opsAt = f => { const s = (1 - Math.cos(2 * Math.PI * f / N)) / 2, a = Math.sin(2 * Math.PI * f / N); return T.tr ? [...T.f(s, a), ...T.tr(s, a)] : T.f(s, a); };
-        const frames = Q => { const out = []; for (let f = 0; f < N; f++) out.push(demoPose(Q, opsAt(f), T.grip ?? 1).map(q => [q.x, q.y, q.z, q.w])); return out; };
-        const A = { thin:frames(P0.thin), big:frames(P0.big), period:T.period || FIG_DEMO.period };
+        // 上臂自轉（roll）、翻掌（palm）先整輪算一遍，角度抹順後再套用：方向不明確的那幾格（手臂快打直、手掌目標剛好沿著前臂）用前後格補
+        const frames = Q => { const O = Array.from({ length:N }, (_, f) => opsAt(f)), pass = arm => O.map((ops, f) => { const rec = { roll:[], palm:[] }, a = arm(f); a.rec = rec; return { R:demoPose(Q, ops, T.grip ?? 1, a), rec }; });
+          const sm = (P, key, lo, hi) => [0, 1].map(e => armSmooth(P.map(x => x.rec[key][e] || [0, 0]), lo, hi));
+          const ro = sm(pass(() => ({})), 'roll', 0.08, 0.35), ra = f => [ro[0][f], ro[1][f]];
+          const P1 = pass(f => ({ roll:ra(f) })), over = sm(P1, 'palm', 0.15, 0.6).map(a => a.map(x => x - Math.max(-1.6, Math.min(1.6, x))));   // 手臂快打直時，翻掌超過前臂的範圍（90 度）就由上臂自轉分擔
+          over.forEach((a, e) => a.forEach((x, f) => { ro[e][f] += x * (1 - Math.min(1, ((P1[f].rec.roll[e] || [0, 0])[1]) / 0.5)); }));
+          const pa = sm(pass(f => ({ roll:ra(f) })), 'palm', 0.15, 0.6); A0.roll = ro; A0.palm = pa;
+          return pass(f => ({ roll:ra(f), palm:[pa[0][f], pa[1][f]] })).map(x => x.R.map(q => [q.x, q.y, q.z, q.w])); };
+        const A0 = {};
+        const A = { arm:A0, thin:frames(P0.thin), big:frames(P0.big), period:T.period || FIG_DEMO.tempo.reduce((a, b) => a + b, 0), pace:T.period ? null : (([u, h, d, w]) => T.dn ? [d, w, u, h] : [u, h, d, w])(FIG_DEMO.tempo) };
         // 上下：模板的 y（坐下、躺下）；anchor:'hands'＝手抓的位置不動（引體向上、雙槓），身體上下
-        const bob = [], bobz = [], footZ = () => bpt(JR.foot[0], V3(bones[JR.foot[0]].h)).z; let fz0 = null; const box = { mn:[1e9, 1e9, 1e9], mx:[-1e9, -1e9, -1e9] }; let h0 = null;
+        const bob = [], bobz = [], footZ = () => bpt(JR.foot[0], V3(bones[JR.foot[0]].h)).z; let fz0 = null; const gy = groundOf(), box = { mn:[1e9, 1e9, 1e9], mx:[-1e9, -1e9, -1e9] }; let h0 = null;
         for (let f = 0; f < N; f++) {
           A.thin[f].forEach((q, i) => cur[i].set(q[0], q[1], q[2], q[3])); skin(cur);
           let y = (opsAt(f).find(o => o[0] === 'y') || [0, 0])[1];
-          if ((T.lock ?? 1) && T.anchor !== 'hands') y = groundOf() - minY();
+          if ((T.lock ?? 1) && T.anchor !== 'hands') y = gy - minY();
           if (T.anchor === 'hands') { const H = hands(), hy = (H.R.y + H.L.y) / 2; if (h0 == null) h0 = hy; y -= hy - h0; }
           let z = 0; if ((T.lock ?? 1) && T.anchor !== 'hands' && !T.free) { const fz = footZ(); if (fz0 == null) fz0 = fz; z = fz0 - fz; }   // 腳站在原地：蹲下、彎腰時是屁股往後，不是腳往前滑
           bob.push(y); bobz.push(z);
@@ -1817,7 +1876,7 @@ const FIG3D = (() => {
     // 腳貼地：算出最低點，讓著地的腳剛好踩在地上（原本會陷進地板或飄起來）
     const minY = () => { let m = 1e9; for (let v = 1; v < n * 3; v += 3) if (out[v] < m) m = out[v]; return m; };
     let ground = null;
-    const groundOf = () => { if (ground === null) { const keep = cur.map(q => q.clone()), cn = curName, t = target('站立'); curName = cn; t.forEach((q, i) => cur[i].copy(q)); skin(cur); ground = minY(); keep.forEach((q, i) => cur[i].copy(q)); } return ground; };
+    const groundOf = () => { if (ground === null) { const keep = cur.map(q => q.clone()), cn = curName, t = target('站立'); curName = cn; t.forEach((q, i) => cur[i].copy(q)); skin(cur); ground = minY(); keep.forEach((q, i) => cur[i].copy(q)); skin(cur); } return ground; };
     // 呼吸：站著時胸口和肩膀微微起伏（約 4 秒一次）
     const dq = new THREE.Quaternion(), ax = new THREE.Vector3(), breathQ = cur.map(() => new THREE.Quaternion());
     let lastBreath = 0, sh0 = core.length ? core[core.length - 1] : -1;
@@ -1838,19 +1897,32 @@ const FIG3D = (() => {
       curName = name;
       anim = null; play = { A, name, t0:performance.now(), from:cur.map(q => q.clone()), y0:baseY, z0:baseZ };
     }
+    // 節奏：時間（秒）→ 一輪裡的位置 0～1。pace＝[去程, 停, 回程, 停]；去、回本身是餘弦，頭尾速度都是 0，所以接起來不會頓
+    function paceAt(A, sec) { const t = sec % A.period; if (!A.pace) return t / A.period; const [a, b, c] = A.pace;
+      return t < a ? t / a / 2 : t < a + b ? 0.5 : t < a + b + c ? 0.5 + (t - a - b) / c / 2 : 0; }
+    // 示範：兩種體型先混好存起來（體型沒變就不用重算），格子之間走平滑曲線（四點），不是一段一段的直線
+    function mixed(A) { const key = bw.join(','); if (A.mx && A.mx.key === key) return A.mx.f;
+      const f = A.qt.map((q, f) => q.map((a, i) => new THREE.Quaternion().slerpQuaternions(a, A.qb[f][i], bw[i])));
+      f.forEach((q, j) => j && q.forEach((a, i) => { if (a.dot(f[j - 1][i]) < 0) a.set(-a.x, -a.y, -a.z, -a.w); }));
+      A.mx = { key, f }; return f; }
+    const cr = (a, b, c, d, k) => b + 0.5 * k * (c - a + k * (2 * a - 5 * b + 4 * c - d + k * (3 * (b - c) + d - a)));
+    function cubic(o, a, b, c, d, k) { const s = a.dot(b) < 0 ? -1 : 1, u = c.dot(b) < 0 ? -1 : 1, v = d.dot(c) * u < 0 ? -1 : 1;
+      return o.set(cr(a.x*s, b.x, c.x*u, d.x*v, k), cr(a.y*s, b.y, c.y*u, d.y*v, k), cr(a.z*s, b.z, c.z*u, d.z*v, k), cr(a.w*s, b.w, c.w*u, d.w*v, k)).normalize(); }
     const tmpA = new THREE.Quaternion(), tq0 = new THREE.Quaternion(), tq1 = new THREE.Quaternion();
     function animTick(now) {
-      const A = play.A, n = A.qt.length, el = play.fix != null ? 1e6 : Math.max(0, now - play.t0), ph = play.fix != null ? play.fix * n : (el / 1000 / A.period) % 1 * n;
+      const A = play.A, n = A.qt.length, el = play.fix != null ? 1e6 : Math.max(0, now - play.t0), ph = play.fix != null ? play.fix * n : paceAt(A, el / 1000) * n;
       const f0 = Math.floor(ph) % n, f1 = (f0 + 1) % n, k = ph - Math.floor(ph);
       const w = Math.min(1, el / 400), e = w * w * (3 - 2 * w);
-      for (let i = 0; i < nb; i++) {
+      const dm = A.arm ? mixed(A) : null, fp = (f0 + n - 1) % n, fn = (f0 + 2) % n;
+      if (dm) for (let i = 0; i < nb; i++) { cubic(tmpA, dm[fp][i], dm[f0][i], dm[f1][i], dm[fn][i], k); if (e < 1) cur[i].slerpQuaternions(play.from[i], tmpA, e); else cur[i].copy(tmpA); }
+      else for (let i = 0; i < nb; i++) {
         tq0.slerpQuaternions(A.qt[f0][i], A.qb[f0][i], bw[i]); tq1.slerpQuaternions(A.qt[f1][i], A.qb[f1][i], bw[i]);
         tmpA.slerpQuaternions(tq0, tq1, k); cur[i].slerpQuaternions(play.from[i], tmpA, e); }
       const tk = (FIG_MOTION.trunk?.[play.name] || 0) * Math.PI / 180 * e;   // 上半身前彎：分給腰椎幾節，脖子回一點
       if (tk) { for (const i of spine) { dq.setFromAxisAngle(ax.set(1, 0, 0), tk / spine.length); cur[i].premultiply(dq); }
         for (const i of neck) { dq.setFromAxisAngle(ax.set(1, 0, 0), -tk * 0.5 / neck.length); cur[i].premultiply(dq); } }
       const Y = heightOf(play.name, A); skin(cur); eqUpdate();
-      const zz = A.bobz ? A.bobz[f0] + (A.bobz[f1] - A.bobz[f0]) * k : 0;
+      const zz = A.bobz ? cr(A.bobz[(f0 + n - 1) % n], A.bobz[f0], A.bobz[f1], A.bobz[(f0 + 2) % n], k) : 0;
       setY(play.y0 + (Y(ph / n) - play.y0) * e, play.z0 + (zz - play.z0) * e);
       return true;
     }
@@ -2062,6 +2134,7 @@ function render() {
   dayRoll();
   if (S.screen === 'ach' && !modOn('成就')) S.screen = 'home';
   if (!['pick','custom'].includes(S.screen)) S.pickSS = false;      // 選超級組選到一半離開：當作沒選
+  if (S._run && !(S.screen === 'set' && S.cur && isCardio(S.cur.ex))) { S._run = false; ls.set('tl_cardio', null); }   // 離開跑步頁沒存：恢復自動結算
   try { autoEnd(true); } catch (e) {}          // 手機鎖屏時計時器不會跑：每次畫面更新都先檢查要不要結算
   const f = { home:vHome, day:vDay, pick:vPick, set:vSet, summary:vSummary, ana:vAna, ach:vAch, settings:vSettings, custom:vCustom, tplpick:vTplPick, tpls:vTpls, tplEdit:vTplEdit, setup:vSetup }[S.screen] || vHome;
   $('app').innerHTML = (S.timer && ['day','pick'].includes(S.screen) ? restBar() : '') + f() + (S.planEnd && S.plan ? planEndModal() : '');
@@ -2244,7 +2317,7 @@ function tplsFrom(rows) {
   return [...m.values()];
 }
 function saveTpls() { const rows = []; S.tpls.forEach(t => t.items.forEach(x => rows.push(Object.assign({ name:t.name }, x)))); sendQ('api_saveTemplates', [JSON.stringify(rows)], 'all'); }
-const cleanItem = x => ({ ex:x.ex, sets:x.sets, reps:x.reps || '', kind:x.kind || '組數×次數', ss:x.ss || '', note:x.note || '', on:x.on !== false });
+const cleanItem = x => ({ ex:x.ex, sets:x.sets || (x.kind === '累積次數' || x.kind === '有氧' || isCardio(x.ex) ? x.sets : 3), reps:x.reps || '', kind:x.kind || '組數×次數', ss:x.ss || '', note:x.note || '', on:x.on !== false });
 const repsTxt = r => String(r || '').replace('-', '–');
 function targetTxt(x) { if (x.kind === '有氧') return x.reps ? `目標 ${esc(x.reps)}` : '跑完記一筆'; return x.kind === '累積次數' ? `累積 ${x.reps || '?'} 下，不限組數` : `${x.sets || '?'} 組${x.reps ? ' × ' + repsTxt(x.reps) : ''}`; }
 // 範本用過的紀錄（設定「範本紀錄」：[[日期, 範本名稱], …]）→ 輪替 A → B → C → A
@@ -2321,6 +2394,7 @@ const setKey = (k, v) => { S.settings[k] = v; sendQ('api_saveSetting', [k, v], k
 // 沒設定過開始日：這個星期一；星期六日才第一次打開就從下星期一開始
 function packStart() { const v = S.settings['訓練組開始日']; if (/^\d{4}-\d\d-\d\d$/.test(v || '')) return v; const w = weekStart(today()); return daysBetween(w, today()) >= 5 ? addDays(w, 7) : w; }
 function packWeek() { return Math.max(0, Math.min(訓練組.weeks - 1, Math.floor(daysBetween(packStart(), today()) / 7))); }   // 0 起算
+const packOver = () => daysBetween(packStart(), today()) >= 訓練組.weeks * 7;   // 整個課表都過了
 function packHist() { try { return JSON.parse(S.settings['訓練組紀錄'] || '[]'); } catch (e) { return []; } }
 // 這週做過了：那天有選它，而且真的有記到重訓（或跑步）
 function packDone(id, wk) {
@@ -2351,7 +2425,7 @@ function packList(g, wk) {
 function vPack() {
   const P = 訓練組, k = S.pk, cur = packWeek(), wk = k.wk, a = addDays(packStart(), wk * 7), md = d => d.slice(5).replace('-', '/');
   const head = `<div class="row"><button class="btn sm" data-a="packBack">‹ 返回</button><h1 class="sp" style="margin:0 0 0 6px">${k.g === 'lift' ? '重訓' : k.g === 'run' ? '路跑' : esc(P.name)}</h1></div>
-  <div class="card" style="margin-top:10px"><div class="row"><button class="btn sm" data-a="packWk" data-v="-1" ${wk ? '' : 'disabled style="opacity:.3"'}>‹</button><div class="sp" style="text-align:center"><b>第 ${wk + 1} 週</b>${wk === cur ? ' <span class="tag ok">這週</span>' : ''}<div class="sub">${md(a)}–${md(addDays(a, 6))}・共 ${P.weeks} 週</div></div><button class="btn sm" data-a="packWk" data-v="1" ${wk < P.weeks - 1 ? '' : 'disabled style="opacity:.3"'}>›</button></div><div class="sub" style="text-align:center;margin-top:6px">${esc(P.wk[wk])}</div></div>`;
+  <div class="card" style="margin-top:10px"><div class="row"><button class="btn sm" data-a="packWk" data-v="-1" ${wk ? '' : 'disabled style="opacity:.3"'}>‹</button><div class="sp" style="text-align:center"><b>第 ${wk + 1} 週</b>${wk === cur && !packOver() ? ' <span class="tag ok">這週</span>' : ''}<div class="sub">${md(a)}–${md(addDays(a, 6))}・共 ${P.weeks} 週</div></div><button class="btn sm" data-a="packWk" data-v="1" ${wk < P.weeks - 1 ? '' : 'disabled style="opacity:.3"'}>›</button></div><div class="sub" style="text-align:center;margin-top:6px">${esc(P.wk[wk])}</div></div>`;
   if (!k.g) {
     const big = (g, t) => { const L = packList(g, wk).filter(x => x.items), n = L.filter(x => packDone(x.id, wk)).length, nx = L.find(x => !packDone(x.id, wk));
       return `<button class="tplbtn" data-a="packG" data-v="${g}"><b>${t}</b><span class="tag${n === L.length ? ' ok' : ''}" style="float:right">${n}／${L.length}</span><div class="sub">${nx ? `下一個：${esc(nx.name)}（週${nx.day}）` : '這週都完成了'}</div></button>`; };
@@ -2367,8 +2441,9 @@ S.plan = ls.get('tl_plan', null);   // 不是今天的，資料進來後 applyDa
 function savePlan() { ls.set('tl_plan', S.plan); }
 const planOn = () => !!(S.plan && S.plan.date === DAY());
 function planProg(x) {
-  if (x.kind === '有氧' || isCardio(x.ex)) { const R = dayLogs(S.plan.date).filter(l => l.ex === x.ex && l.type === '有氧'), km = R.reduce((a, l) => a + (l.w || 0), 0), T = parseFloat(x.reps) || 0, byKm = /公里|km/i.test(x.reps || '');
-    return { txt:R.length ? (km ? `${fmtW(r1(km))} 公里` : fmtDur(R.reduce((a, l) => a + (l.r || 0), 0))) : '還沒跑', done:R.length > 0 && (!byKm || !T || km >= T), n:R.length }; }
+  // 跑步：距離跑到目標的 95% 就算（手錶、GPS 會差一點）
+  if (x.kind === '有氧' || isCardio(x.ex)) { const R = dayLogs(S.plan.date).filter(l => l.ex === x.ex && l.type === '有氧'), km = R.reduce((a, l) => a + (l.w || 0), 0), T = parseFloat((String(x.reps || '').match(/\d+(\.\d+)?/) || [0])[0]) || 0, byKm = /公里|km/i.test(x.reps || '');
+    return { txt:R.length ? (km ? `${fmtW(r1(km))} 公里` : fmtDur(R.reduce((a, l) => a + (l.r || 0), 0))) : '還沒跑', done:R.length > 0 && (!byKm || !T || km >= T * 0.95), n:R.length }; }
   // 清單裡同一個動作放兩次：照順序分，前面那個做滿了才算到後面那個
   let L = dayLogs(S.plan.date).filter(l => l.ex === x.ex && l.type === '正式');
   const same = S.plan.items.filter(y => y.ex === x.ex), at = same.indexOf(x);
@@ -2444,7 +2519,7 @@ function vTplPick() {
     return `${u.length ? `上次 ${u[u.length - 1][0].slice(5).replace('-', '/')}・用過 ${u.length} 次` : '還沒用過'}${n ? `・<span style="color:var(--warn)">${n} 個動作建議換</span>` : ''}`; };
   const btn = (t, i, hl) => `<button class="tplbtn${hl ? ' next' : ''}" data-a="usePlan" data-v="${i}">${hl ? '<span class="tag ok" style="float:right">下一個</span>' : ''}<b>${esc(t.name)}</b><div class="sub">${t.items.filter(x => x.on).map(x => esc(x.ex)).join('、')}</div><div class="sub" style="font-size:calc(12px * var(--fs));margin-top:2px">${info(t)}</div></button>`;
   let h2 = `<div class="row"><button class="btn sm" data-a="openDay" data-v="${today()}">‹ 返回</button><h1 class="sp" style="margin:0 0 0 6px">今天練什麼？</h1></div>`;
-  if (packOn()) { const w = packWeek(); h2 += `<button class="tplbtn next" data-a="packOpen"><b>${esc(訓練組.name)}</b><span class="tag ok" style="float:right">第 ${w + 1} 週</span><div class="sub">${esc(訓練組.desc)}</div><div class="sub" style="font-size:calc(12px * var(--fs));margin-top:2px">點進去選重訓或路跑</div></button>`; }
+  if (packOn()) { const w = packWeek(); h2 += `<button class="tplbtn next" data-a="packOpen"><b>${esc(訓練組.name)}</b><span class="tag ok" style="float:right">${packOver() ? '已跑完' : `第 ${w + 1} 週`}</span><div class="sub">${esc(訓練組.desc)}</div><div class="sub" style="font-size:calc(12px * var(--fs));margin-top:2px">${packOver() ? `${訓練組.weeks} 週課表都過了。想再跑一輪，點進去把開始日改成新的星期一` : '點進去選重訓或路跑'}</div></button>`; }
   if (tplsOn()) S.tpls.forEach((t, i) => { if (t === nx) { h2 += btn(t, i, true); h2 += tplAdviceHTML(t, i); } });
   if (tplsOn()) S.tpls.forEach((t, i) => { if (t !== nx && t.items.some(x => x.on)) h2 += btn(t, i, false); });
   h2 += `<button class="tplbtn free" data-a="freeTrain"><b>自由訓練</b><div class="sub">不用範本，自己選動作</div></button>`;
@@ -2620,7 +2695,7 @@ function tplAction(a, v, k) {
     case 'teSwap': S.pickFor = { k:'teSwap', i, part:exOf(S.te.items[i].ex).primary }; S.screen = 'pick'; render(); window.scrollTo(0, 0); return true;
     case 'teAdd': S.pickFor = { k:'teAdd' }; S.screen = 'pick'; render(); window.scrollTo(0, 0); return true;
     case 'teDel': S.te.items.splice(i, 1); render(); return true;
-    case 'teKind': S.te.items[i].kind = k; if (k === '累積次數') S.te.items[i].reps = /^\d+$/.test(S.te.items[i].reps) ? S.te.items[i].reps : '20'; render(); return true;
+    case 'teKind': S.te.items[i].kind = k; if (k !== '累積次數') { const y = S.te.items[i]; y.sets = y.sets || 3; if (/^\d+$/.test(y.reps) && Number(y.reps) >= 20) y.reps = '8-12'; } if (k === '累積次數') S.te.items[i].reps = /^\d+$/.test(S.te.items[i].reps) ? S.te.items[i].reps : '20'; render(); return true;
     case 'teSets': { const x = S.te.items[i]; x.sets = Math.max(1, (x.sets || 0) + Number(k)); render(); return true; }
     case 'teSS': S.te.items[i].ss = k || ''; render(); return true;
     case 'teOn': S.te.items[i].on = !S.te.items[i].on; render(); return true;
@@ -2654,7 +2729,7 @@ function openEx(name, changing) {
     S.pickSS = false; S.cur = S.ss.cur[1];
   } else { S.ss = null; S.pickSS = false; S.cur = makeCur(name); }
   if (S.timer) { S.timer.ex = name; S.fbT = 0; }   // 休息中按「下一個」或換動作：計時器上的人物圖也換成新動作
-  if (isCardio(name) && DAY() === today()) ls.set('tl_cardio', { date:today(), t:Date.now() }); else ls.set('tl_cardio', null);
+  if (isCardio(name) && DAY() === today()) { ls.set('tl_cardio', { date:today(), t:Date.now() }); S._run = true; } else ls.set('tl_cardio', null);
   S.kp = null; S.edit = null; S.hints = []; S.calAsk = null; S.delArm = null; S.screen = 'set'; render(); window.scrollTo(0, 0);
 }
 function ssSwitch(i) { if (!S.ss) return; editOff(); S.ss.cur[S.ss.turn] = S.cur; S.ss.turn = i; S.cur = S.ss.cur[i]; S.kp = null; }
@@ -2694,8 +2769,10 @@ function restStop(silent, at) {   // at＝休息其實在什麼時候結束（�
   ls.set('tl_restEnd', { t:at || Date.now(), date:today() });
   S.timer = null; saveTimer(); if (!silent) render();
 }
-// 離開「修改這一組」：暖身的開關回到修改前的樣子
-function editOff() { if (S.edit && S.cur) S.cur.warm = !!S._warm0; S.edit = null; }
+// 離開「修改這一組」：重量、次數、暖身這些都回到修改前的樣子，下一組不會變成舊組的數字
+function editOff() { if (S.edit && S.cur && S._cur0) Object.assign(S.cur, S._cur0); S._cur0 = null; S.edit = null; }
+const EDIT_F = ['eq', 'alg', 'w', 'r', 'rir', 'warm', 'q', 'side', 'split', 'segs', 'km', 'min', 'sec', 'hr'];
+function editOn(id) { if (!S.edit) S._cur0 = Object.fromEntries(EDIT_F.map(f => [f, S.cur[f]])); S.edit = id; }
 function sessClock() { const st = startOf(DAY()); return DAY() === today() && st && !(sessionOf(DAY()) || {}).end ? `<div class="sessclock">本次 <b id="sessclk">${mins(st, hm())}</b> 分鐘</div>${finBtn()}` : ''; }
 // 練到一半也能結束：先到摘要，按「完成」才真的結束
 const finBtn = () => DAY() === today() && dayLogs(today()).length ? '<button class="btn sm finb" data-a="go" data-v="summary">結束</button>' : '';
@@ -2804,7 +2881,7 @@ function saveCardio() {
   if (isToday && !S.edit) { sortLogs(); flags(); sessAfterLog(t, s); }
   const wasEdit = !!S.edit;
   sortLogs(); flags(); enqueue(s);
-  S.edit = null; S.timer = null; S.hints = wasEdit ? [] : [['ok', `${s.w ? fmtW(s.w) + ' 公里、' : ''}${fmtDur(sec)}${fmtPace(s.w, sec) ? '，配速 ' + fmtPace(s.w, sec) + '/km' : ''}`]];
+  editOff(); if (!wasEdit && isToday) S.timer = null; S.hints = wasEdit ? [] : [['ok', `${s.w ? fmtW(s.w) + ' 公里、' : ''}${fmtDur(sec)}${fmtPace(s.w, sec) ? '，配速 ' + fmtPace(s.w, sec) + '/km' : ''}`]];
   render();
   if (!wasEdit) { const lvAfter = figState().lv, ups = 部位.filter(p => lvAfter[p] > lvBefore[p]); F3.cheer([s.w ? `+${fmtW(s.w)} km` : `+${Math.round(sec / 60)} 分鐘`], exOf(c.ex).primary); if (ups.length) setTimeout(() => levelUp(ups.map(p => [p, lvBefore[p], lvAfter[p]])), 700); }
 }
@@ -2883,7 +2960,7 @@ function save() {
   const wasEdit = !!S.edit;
   S.hints = wasEdit ? [] : setHints(S.logs.find(l => l.id === s.id), est);
   if (!wasEdit && calOn() && c.cal && c.rir != null && type === '正式') S.calAsk = s.id;
-  editOff(); S.delArm = null; c.rir = null; c.q = ''; if (c.split) { c.split = false; c.segs = []; }
+  editOff(); S.delArm = null; if (!wasEdit) { c.rir = null; c.q = ''; if (c.split) { c.split = false; c.segs = []; } }
   // 超級組：A 存完換 B（不計時），B 存完才開始休息、回到 A
   let startRest = !wasEdit && isToday;
   if (startRest) S.timer = null;                 // 按確定＝這組做完，舊的休息計時一定收掉
@@ -3501,15 +3578,15 @@ document.addEventListener('click', ev => {
     }
     case 'calT': c.cal = !c.cal; render(); break;
     case 'save': if (askRir()) { S.rirAsk = true; render(); } else save(); break;
-    case 'editSet': { const l = S.logs.find(x => x.id === v); if (!l) break; if (!S.edit) S._warm0 = c.warm; S.edit = l.id;
+    case 'editSet': { const l = S.logs.find(x => x.id === v); if (!l) break; editOn(l.id);
       S.delArm = null; if (l.type === '有氧') { Object.assign(c, { km:l.w, min:Math.floor(l.r / 60), sec:l.r % 60, hr:hrOf(l) }); S.hints = []; render(); break; } S.delArm = null; Object.assign(c, { eq:l.eq, alg:l.alg, w:l.w, r:l.r, rir:l.rir != null ? l.rir : null, warm:l.type === '暖身', q:l.q || '', side:l.side || '', split:!!segOf(l), segs:segOf(l) || [] }); S.hints = []; render(); break; }
-    case 'cancelEdit': editOff(); S.delArm = null; c.split = false; c.segs = []; render(); break;
+    case 'cancelEdit': editOff(); S.delArm = null; render(); break;
     case 'del': {
       if (!S.delArm) { S.delArm = true; render(); break; }
       deleteSet(S.edit); editOff(); S.delArm = null; render(); break;
     }
     case 'calAns': { const l = S.logs.find(x => x.id === S.calAsk); if (l) { l.cal = Number(v); enqueue({ id:l.id, date:l.date, time:l.time, session:l.date, ex:l.ex, eq:l.eq, alg:l.alg, idx:l.idx, type:l.type, w:l.w, r:l.r, rir:l.rir, cal:l.cal, note:l.note || '', created:nowStamp(), rest:l.rest, q:l.q, est:l.est, side:l.side || '' }); } S.calAsk = null; render(); break; }
-    case 'rest': { const n = Math.max(15, S.timer.target + Number(v)); S.timer.target = n; const e = exOf(c.ex); e.rest = n; S.ex[c.ex] = e; sendQ('api_saveExercise', [JSON.stringify(Object.assign({}, e, { target:e.target || '' }))], e.name); $('tg').textContent = '目標 ' + fmtS(n); if (Math.floor((Date.now() - S.timer.start) / 1000) < n) { $('timer').classList.remove('done'); S.timer.beeped = false; } break; }
+    case 'rest': { const n = Math.max(15, S.timer.target + Number(v)); S.timer.target = n; const rx = S.timer.ex || c.ex, e = exOf(rx); e.rest = n; S.ex[rx] = e; sendQ('api_saveExercise', [JSON.stringify(Object.assign({}, e, { target:e.target || '' }))], e.name); $('tg').textContent = '目標 ' + fmtS(n); if (Math.floor((Date.now() - S.timer.start) / 1000) < n) { $('timer').classList.remove('done'); S.timer.beeped = false; } break; }
     case 'stopT': restStop(); break;
     case 'copySess': { const t = sessText(DAY(), Number(v)); if (t) copyText(t).then(ok => toast(ok ? '已複製，可以貼到 LINE' : '複製失敗，請再按一次')); break; }
     case 'skin': S.settings['人物皮膚'] = v; sendQ('api_saveSetting', ['人物皮膚', v], '人物皮膚'); F3.theme(); render(); break;
@@ -3522,7 +3599,7 @@ document.addEventListener('click', ev => {
     case 'uiSet': setUI(v); render(); break;
     case 'fontSz': ls.set('tl_fs', Number(v)); applyFont(); render(); break;
     case 'autoMin': { const n = Math.max(5, Math.min(90, Number(S.settings['自動結算分鐘'] || 20) + Number(v))); S.settings['自動結算分鐘'] = String(n); sendQ('api_saveSetting', ['自動結算分鐘', String(n)], '自動結算分鐘'); render(); break; }
-    case 'restGo': S.hints = []; restStop(); toast('開始下一組'); break;
+    case 'restGo': editOff(); S.delArm = null; S.hints = []; restStop(); toast('開始下一組'); break;
     case 'side': c.side = v === '單手' ? '單手' : ''; render(); break;
     case 'ssAdd': if (!S.cur) break; S.cur.more = false; S.pickSS = true; S.changing = false; S.kp = null; S.screen = 'pick'; render(); window.scrollTo(0, 0); break;
     case 'ssTab': ssSwitch(Number(v)); render(); break;
@@ -3542,8 +3619,9 @@ document.addEventListener('click', ev => {
     case 'askDel': S.confirmDel = v; render(); break;
     case 'cancelDel': S.confirmDel = null; render(); break;
     case 'confirmDel': deleteSet(S.confirmDel); S.confirmDel = null; toast('已刪除'); render(); break;
-    case 'endDone': { if (S._newAch && S._newAch.length) { const seen = achSeen(); S._newAch.forEach(x => seen.add(x)); saveSeen(seen); } S._newAch = null; S.timer = null;
-      if (DAY() === today()) { const g = curSess(today()); if (g && !g.end) saveSession({ date:today(), n:g.n, start:g.start, end:hm() });   // 已經結算過的時間不要動
+    case 'endDone': { if (S._newAch && S._newAch.length) { const seen = achSeen(); S._newAch.forEach(x => seen.add(x)); saveSeen(seen); } S._newAch = null;
+      if (DAY() === today()) { S.timer = null;   // 看以前某天的摘要按完成：今天的休息計時留著
+        const g = curSess(today()); if (g && !g.end) saveSession({ date:today(), n:g.n, start:g.start, end:hm() });   // 已經結算過的時間不要動
         if (S.plan) { S.plan = null; savePlan(); } }
       S.screen = 'home'; render(); window.scrollTo(0, 0); break; }
     case 'mon': { const m = S.calMonth || today().slice(0, 7); const d = new Date(m + '-01T00:00:00'); d.setMonth(d.getMonth() + Number(v)); S.calMonth = ymd(d).slice(0, 7); S.calDay = null; render(); break; }

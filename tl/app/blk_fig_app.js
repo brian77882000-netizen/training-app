@@ -89,7 +89,7 @@ const F3 = (() => {
       r.setPixelRatio(Math.min(1.5, window.devicePixelRatio || 1));   // 1.5 倍解析度：看起來差不多，iPhone 比較不熱、不耗電
       const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(22, 1, 1, 200);
       const F = FIG3D.build(D, THREE); scene.add(F.group);
-      st = { r, scene, cam, F, canvas, box:F.bbox(PARTS, 0) };
+      st = { D, r, scene, cam, F, canvas, box:F.bbox(PARTS, 0) };
       theme(); bind(canvas); dataKey = ''; LP.step('build'); mount(); requestAnimationFrame(loop);
     }).catch(e => { failed = true; loading = null; LP.finish(); console.error(e); mount(); });
   }
@@ -155,20 +155,22 @@ const F3 = (() => {
     c.position.set(view.tx + Math.sin(yaw) * Math.cos(pitch) * d, view.ty + Math.sin(pitch) * d, view.tz + Math.cos(yaw) * Math.cos(pitch) * d);
     c.lookAt(view.tx, view.ty, view.tz);
   }
-  let lastT = 0;
+  let lastT = 0, cost = 5;   // cost＝畫一格示範平均要幾毫秒
   function loop(now) {
     requestAnimationFrame(loop);
     if (!st || !st.canvas.isConnected || document.hidden) return;
-    if (!need && now - lastT < 31) return;   // 動畫（走路、跑步、動作示範）每秒 30 格；手指拖動時照樣每格都畫
-    lastT = now;
+    // 走路、跑步每秒 30 格；動作示範每秒 60 格（手機算不過來就自動退回 30）；手指拖動時照樣每格都畫
+    const isDemo = mode === 'focus' && focus && focus.demo;
+    if (!need && now - lastT < (isDemo && cost < 11 ? 12 : 31)) return;
+    lastT = now; const c0 = performance.now();
     if (st.F.tick(now)) need = true;
-    if (mode === 'focus' && focus && focus.demo && FIG3D.DEMO.times && now - focus.t0 > FIG3D.DEMO.times * ((st.F.demoT && st.F.demoT.period) || FIG3D.DEMO.period) * 1000 + 400) demoFold(focus.name);
+    if (mode === 'focus' && focus && focus.demo && FIG3D.DEMO.times && now - focus.t0 > FIG3D.DEMO.times * ((st.F.demoT && st.F.demoT.period) || FIG3D.DEMO.tempo.reduce((a, b) => a + b, 0)) * 1000 + 400) demoFold(focus.name);
     if (pulse) {                                   // 存完一組：練到的肌肉鼓一下
       const k = (now - pulse.t0) / 1100;   // 鼓兩下：先大後小（像心跳／充血）
       const g = pulse.g0.slice(); if (k < 1) g[pulse.i] += k < 0.45 ? 0.34 * Math.sin(Math.PI * k / 0.45) : 0.2 * Math.sin(Math.PI * (k - 0.45) / 0.55);
       st.F.U.grow.value = g; if (k >= 1) pulse = null; need = true;
     }
-    if (need) { need = false; place(); st.r.render(st.scene, st.cam); }
+    if (need) { need = false; place(); st.r.render(st.scene, st.cam); if (isDemo) cost += (Math.min(40, performance.now() - c0) - cost) * 0.05; }
   }
   // 把資料（成長等級、近 4 週硬組）套到人物
   function applyData(force) {
@@ -280,7 +282,7 @@ const F3 = (() => {
   function demoFold(name) { demoMini[name] = true; if (st) st.F.snap('站立'); focus = null; mode = 'mini'; document.querySelectorAll('.f3slot').forEach(sl => { if (sl.dataset.ex === name) { sl.classList.add('mini'); sl.innerHTML = `<button class="f3open" data-a="demoOpen" data-v="${esc(name)}">▶ 看動作示範</button>`; } }); }
   function demoUnfold(name) { delete demoMini[name]; focus = null; mode = 'mini'; }
   function setMotion(m) { motion = m; if (st && mode === 'body') st.F.setPose(m); }
-  return { mount, setMotion, applyData, cheer, theme, demoKind, showDemo, demoFold, demoUnfold, demoMini, look:(tx, ty, tz, d, yw, pt) => { view = { tx, ty, tz, d }; yaw = yw; pitch = pt; va = null; need = true; }, get F() { return st && st.F; }, preload: ensure, get motion() { return motion; }, get failed() { return failed; } };
+  return { mount, setMotion, applyData, cheer, theme, demoKind, showDemo, demoFold, demoUnfold, demoMini, look:(tx, ty, tz, d, yw, pt) => { view = { tx, ty, tz, d }; yaw = yw; pitch = pt; va = null; need = true; }, get F() { return st && st.F; }, get data() { return st && st.D; }, preload: ensure, get motion() { return motion; }, get failed() { return failed; } };
 })();
 
 function figCard() {
